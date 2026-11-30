@@ -2,7 +2,7 @@ import { randomBytes } from "crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "./db"
 import { computeNetPrice } from "./billing"
-import { QUINCENAL, daysBetween, dueDateOf, todayKey } from "./credit"
+import { QUINCENAL, addDays, daysBetween, dueDateOf, invoiceDayOfCorte, todayKey } from "./credit"
 import { SiigoError, createSiigoInvoice, getSiigoSettings, missingForSiigo, siigoReady, type SiigoClient, type SiigoSettings } from "./siigo"
 
 // Emisión de facturas en Siigo: la usan el botón de Facturación (actions/siigo.ts) y la facturación
@@ -117,8 +117,18 @@ export async function runAutoInvoicing(opts: { includeToday: boolean; timeBudget
     include: orderInclude,
   })
   const groups = new Map<string, FullOrder[]>()
+  const lastDay = opts.includeToday ? today : addDays(today, -1)
   for (const o of orders) {
     if (o.exams.reduce((n, e) => n + netOf(e), 0) <= 0) continue
+    // Crédito quincenal: no se factura a diario. UNA factura por corte con todo lo de la quincena, que sale la noche
+    // del último día del corte (15 o fin de mes) para que el cliente la tenga el día de pago (16 o 1)
+    if (o.creditDays === QUINCENAL) {
+      const close = invoiceDayOfCorte(o.createdAt)
+      if (close > lastDay) continue
+      const k = `${o.clinicId}|${close}`
+      groups.set(k, [...(groups.get(k) ?? []), o])
+      continue
+    }
     const k = `${o.clinicId ?? "particular"}|${dayKey(o.createdAt)}`
     groups.set(k, [...(groups.get(k) ?? []), o])
   }

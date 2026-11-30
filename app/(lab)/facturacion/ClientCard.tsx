@@ -12,7 +12,8 @@ export default function ClientCard({ client, defaultOpen, siigo }: { client: Inv
   const router = useRouter()
   const pendingIds = client.orders.filter(o => !o.invoiceNumber).map(o => o.id)
   const [open, setOpen] = useState(defaultOpen)
-  const [selected, setSelected] = useState<string[]>(pendingIds)
+  // Las de crédito quincenal se facturan solas en su corte: no vienen marcadas (se pueden marcar a mano)
+  const [selected, setSelected] = useState<string[]>(client.orders.filter(o => !o.invoiceNumber && !o.corte).map(o => o.id))
   const [invoice, setInvoice] = useState("")
   const [error, setError] = useState("")
   const [pending, startTransition] = useTransition()
@@ -143,6 +144,8 @@ Siigo la envía a la DIAN.`)) return
                           <span className="block text-[10px] text-ink-2 mt-0.5">{o.invoicedAt?.split("-").reverse().join("/")} · {o.invoicedByName}</span>
                           <button type="button" onClick={() => undo(o.id, o.invoiceNumber!)} disabled={pending} className="text-[10px] text-red-700 hover:underline">Deshacer</button>
                         </span>
+                      ) : o.corte ? (
+                        <span className="text-azul-800 text-[11px]">Crédito quincenal<span className="block text-[10px] text-ink-2">se factura sola el {o.corte.split("-").reverse().join("/")}</span></span>
                       ) : <span className="text-amber-700 text-[11px]">Por facturar</span>}
                     </td>
                   </tr>

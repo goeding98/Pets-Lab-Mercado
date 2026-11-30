@@ -1,5 +1,5 @@
 import { formatCOP } from "@/lib/payment"
-import { QUINCENAL, daysBetween, todayKey, type ClinicCredit } from "@/lib/credit"
+import { QUINCENAL, addDays, dayKey, daysBetween, todayKey, type ClinicCredit } from "@/lib/credit"
 
 const fmtDay = (d: string) => d.split("-").reverse().join("/")
 
@@ -21,7 +21,7 @@ export default function CreditStatement({ credit }: { credit: ClinicCredit }) {
         {line && (
           <span className="font-sans text-[12px] text-ink-2">
             {line.termDays === QUINCENAL
-              ? "Pago quincenal: lo del 1 al 15 se paga el 16; lo del 16 a fin de mes, el 1"
+              ? "Pago quincenal: lo del 1 al 15 se factura junto y se paga el 16; lo del 16 a fin de mes, el 1"
               : `Plazo de pago: ${line.termDays} días desde cada factura`}
           </span>
         )}
@@ -53,7 +53,7 @@ export default function CreditStatement({ credit }: { credit: ClinicCredit }) {
           <table className="w-full text-sm min-w-[560px]">
             <thead>
               <tr className="text-left">
-                {["Orden", "Paciente", "Factura", "Vence", "Saldo", ""].map(h => (
+                {["Fecha", "Orden", "Paciente", "Factura", "Vence", "Saldo", ""].map(h => (
                   <th key={h} className="px-5 py-2 font-mono text-[8px] tracking-[0.18em] uppercase text-salvia-700 font-normal">{h}</th>
                 ))}
               </tr>
@@ -64,10 +64,12 @@ export default function CreditStatement({ credit }: { credit: ClinicCredit }) {
                 const left = daysBetween(today, o.due)
                 return (
                   <tr key={o.id} className="border-t border-black/[0.05]">
+                    <td className="px-5 py-2 font-sans text-[12px] text-ink-2 whitespace-nowrap">{fmtDay(dayKey(o.createdAt))}</td>
                     <td className="px-5 py-2 font-mono text-[11px] text-salvia-700">{o.orderNumber}</td>
                     <td className="px-5 py-2 font-sans text-[13px]">{o.patientName}</td>
                     <td className="px-5 py-2 font-sans text-[12px] text-ink-2">
-                      {o.invoiceNumber && !o.invoiceNumber.startsWith("EMITIENDO") ? `${o.invoiceNumber} · ${fmtDay(o.invoiceDay)}` : "Por facturar"}
+                      {o.invoiceNumber && !o.invoiceNumber.startsWith("EMITIENDO") ? `${o.invoiceNumber} · ${fmtDay(o.invoiceDay)}`
+                        : o.creditDays === QUINCENAL ? `Factura del corte (${fmtDay(addDays(o.due, -1))})` : "Por facturar"}
                     </td>
                     <td className="px-5 py-2 font-sans text-[13px]">{fmtDay(o.due)}</td>
                     <td className="px-5 py-2 font-sans text-[13px] font-medium">{formatCOP(o.balance)}</td>

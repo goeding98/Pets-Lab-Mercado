@@ -356,6 +356,9 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   sola (`autoCreditDays`: Nueva muestra, Día a día y Portal Vet), salvo "Ya pagó". En mora = congelado: ninguna orden nueva
   pasa a crédito (cualquier plazo; `setOrderCredit`, Caja y `createLabOrder` lo bloquean) y los resultados a crédito quedan
   retenidos. Cupos de $500.000 a 10 MM en saltos de $500.000. `/cartera/[clinicId]` muestra "Cobros por fecha".
+  Facturación quincenal: `runAutoInvoicing` NO factura a diario las órdenes `creditDays = 0`; emite UNA factura por
+  cliente y corte la noche del último día del corte (15 o fin de mes, `invoiceDayOfCorte`), con vencimiento el día de pago.
+  En `/facturacion` salen como "se factura sola el …" y no vienen marcadas (se pueden facturar a mano si hace falta).
   Las acciones nuevas devuelven `{ error }` (Next oculta el texto de los errores lanzados en producción).
 - Dashboard financiero (`app/(lab)/finanzas/`, `lib/finance.ts`, CSV en `/finanzas/csv`): solo Michel y Guillermo
   (`lib/permissions.ts: FINANCE_EMAILS` + `canSeeFinance`, revisado en middleware, menú y página; Marcelo es ADMIN

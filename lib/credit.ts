@@ -33,6 +33,9 @@ export function quincenaDue(day: string) {
   return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`
 }
 
+// Crédito quincenal: día en que se emite la factura de su corte = el día antes del pago (15 o último del mes)
+export const invoiceDayOfCorte = (createdAt: Date) => addDays(quincenaDue(dayKey(createdAt)), -1)
+
 type DueInput = { creditDays: number | null; invoicedAt: Date | null; invoiceNumber: string | null; createdAt: Date }
 // Fecha de la factura (si ya se emitió) o del registro + plazo
 export function invoiceDay(o: DueInput) {
