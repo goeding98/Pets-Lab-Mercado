@@ -350,6 +350,12 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   `orderReleased`. `/cartera` (ellos + rol CONTADOR, `canSeeCartera`): quién debe, vencido, por vencer; abonos por cliente
   que se reparten en las órdenes a crédito más antiguas (`allocations` para anular). La clínica ve su estado de cuenta en
   el Portal Vet (`CreditStatement`). Siigo factura igual; lo no pagado va "por cobrar" con el plazo de la orden.
+  Plazo QUINCENAL (`termDays`/`creditDays` = 0, `lib/creditTerms.ts`; piloto Manzanares desde 30/11/2026, cupo $1.500.000):
+  vence por corte y no por factura (`quincenaDue`: registrado del 1 al 15 → paga el 16; del 16 a fin de mes → el 1 del mes
+  siguiente; lo registrado hasta el 30/11/2026 → 15/12/2026). Con línea quincenal activa toda orden nueva queda a crédito
+  sola (`autoCreditDays`: Nueva muestra, Día a día y Portal Vet), salvo "Ya pagó". En mora = congelado: ninguna orden nueva
+  pasa a crédito (cualquier plazo; `setOrderCredit`, Caja y `createLabOrder` lo bloquean) y los resultados a crédito quedan
+  retenidos. Cupos de $500.000 a 10 MM en saltos de $500.000. `/cartera/[clinicId]` muestra "Cobros por fecha".
   Las acciones nuevas devuelven `{ error }` (Next oculta el texto de los errores lanzados en producción).
 - Dashboard financiero (`app/(lab)/finanzas/`, `lib/finance.ts`, CSV en `/finanzas/csv`): solo Michel y Guillermo
   (`lib/permissions.ts: FINANCE_EMAILS` + `canSeeFinance`, revisado en middleware, menú y página; Marcelo es ADMIN

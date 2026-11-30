@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { can, canManageCredit, canSeeCartera } from "@/lib/permissions"
-import { CREDIT_LIMITS, CREDIT_TERMS, getClinicCredit, netOfExam, todayKey } from "@/lib/credit"
+import { CREDIT_LIMITS, CREDIT_TERMS, getClinicCredit, netOfExam, termLabel, todayKey } from "@/lib/credit"
 import { PAYMENT_METHODS, formatCOP } from "@/lib/payment"
 
 function revalidateCredit(orderIds: string[] = []) {
@@ -27,8 +27,8 @@ async function stamp(orderId: string, text: string, by: string) {
 async function saveCreditLineCore(clinicId: string, limit: number, termDays: number) {
   const session = await getServerSession(authOptions)
   if (!canManageCredit(session?.user.role, session?.user.email)) throw new Error("No autorizado")
-  if (!CREDIT_LIMITS.includes(limit)) throw new Error("El cupo debe ser de 1 a 10 millones, en saltos de 1 millón.")
-  if (!(CREDIT_TERMS as readonly number[]).includes(termDays)) throw new Error("El plazo debe ser de 15 o 30 días.")
+  if (!CREDIT_LIMITS.includes(limit)) throw new Error("El cupo debe ser de $500.000 a 10 millones, en saltos de $500.000.")
+  if (!(CREDIT_TERMS as readonly number[]).includes(termDays)) throw new Error("El plazo debe ser quincenal, 15 o 30 días.")
   const clinic = await prisma.clinic.findUnique({ where: { id: clinicId }, select: { noCharge: true } })
   if (!clinic) throw new Error("Cliente no encontrado.")
   if (clinic.noCharge) throw new Error("Pets & Pets es cliente sin cobro: no necesita línea de crédito.")
@@ -69,11 +69,12 @@ async function setOrderCreditCore(orderId: string, on: boolean): Promise<{ warni
 
   const line = order.clinicId ? await prisma.creditLine.findUnique({ where: { clinicId: order.clinicId } }) : null
   if (!line?.active) throw new Error("Este cliente no tiene una línea de crédito activa.")
+  if ((await getClinicCredit(order.clinicId!)).inMora) throw new Error("El cliente está en mora (crédito congelado): no se pueden pasar órdenes nuevas a crédito hasta que pague lo vencido.")
   await prisma.$transaction([
     prisma.order.update({ where: { id: orderId }, data: { creditDays: line.termDays } }),
     prisma.orderExam.updateMany({ where: { orderId }, data: { paymentTerm: "CREDITO" } }),
   ])
-  await stamp(orderId, `Pago: a crédito, ${line.termDays} días.`, by)
+  await stamp(orderId, `Pago: a crédito, ${termLabel(line.termDays)}.`, by)
   revalidateCredit([orderId])
   const credit = await getClinicCredit(order.clinicId!)
   return credit.used > line.limit

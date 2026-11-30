@@ -18,8 +18,20 @@ export function daysBetween(from: string, to: string) {
   return Math.round((new Date(`${to}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) / 86400000)
 }
 
-export const CREDIT_TERMS = [15, 30] as const
-export const CREDIT_LIMITS = Array.from({ length: 10 }, (_, i) => (i + 1) * 1_000_000)
+// Plazo 0 = QUINCENAL (corte quincenal, no por factura): lo pedido del 1 al 15 se paga el 16; lo del 16 a fin de mes, el
+// 1 del mes siguiente. Si no paga ese día, al siguiente queda en mora (congelado: sin crédito nuevo y resultados a
+// crédito retenidos). Con línea quincenal activa las órdenes quedan a crédito solas (lib/createLabOrder.ts, Portal Vet).
+import { QUINCENAL } from "./creditTerms"
+export { QUINCENAL, CREDIT_TERMS, CREDIT_LIMITS, termLabel } from "./creditTerms"
+// Piloto Manzanares: lo registrado hasta el 30/11/2026 (antes del primer corte) se paga el 15/12/2026
+const QUINCENAL_INICIO = { hasta: "2026-11-30", vence: "2026-12-15" }
+
+export function quincenaDue(day: string) {
+  if (day <= QUINCENAL_INICIO.hasta) return QUINCENAL_INICIO.vence
+  const [y, m, d] = day.split("-").map(Number)
+  if (d <= 15) return `${day.slice(0, 7)}-16`
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`
+}
 
 type DueInput = { creditDays: number | null; invoicedAt: Date | null; invoiceNumber: string | null; createdAt: Date }
 // Fecha de la factura (si ya se emitió) o del registro + plazo
@@ -28,7 +40,17 @@ export function invoiceDay(o: DueInput) {
   return dayKey(invoiced ? o.invoicedAt! : o.createdAt)
 }
 export function dueDateOf(o: DueInput) {
-  return o.creditDays == null ? null : addDays(invoiceDay(o), o.creditDays)
+  if (o.creditDays == null) return null
+  if (o.creditDays === QUINCENAL) return quincenaDue(dayKey(o.createdAt))
+  return addDays(invoiceDay(o), o.creditDays)
+}
+
+// Con línea QUINCENAL activa y sin mora, toda orden nueva del cliente queda a crédito sola. Devuelve el plazo o null.
+export async function autoCreditDays(clinicId: string | null): Promise<number | null> {
+  if (!clinicId) return null
+  const line = await prisma.creditLine.findUnique({ where: { clinicId } })
+  if (!line?.active || line.termDays !== QUINCENAL) return null
+  return (await getClinicCredit(clinicId)).inMora ? null : QUINCENAL
 }
 
 export type CreditOrder = {

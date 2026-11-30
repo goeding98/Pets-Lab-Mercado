@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { can } from "@/lib/permissions"
+import { getClinicCredit } from "@/lib/credit"
 
 async function requireStaff() {
   const session = await getServerSession(authOptions)
@@ -32,6 +33,9 @@ export async function updateBilling(orderExamId: string, fields: BillingFields):
     ? await prisma.creditLine.findUnique({ where: { clinicId: current.order.clinicId } })
     : null
   if (fields.paymentTerm === "CREDITO" && !line?.active) return { error: "Este cliente no tiene línea de crédito activa (se abre en Líneas de crédito)." }
+  if (fields.paymentTerm === "CREDITO" && current.order.creditDays == null && (await getClinicCredit(current.order.clinicId!)).inMora) {
+    return { error: "El cliente está en mora (crédito congelado): no se pueden pasar órdenes nuevas a crédito hasta que pague lo vencido." }
+  }
 
   const exam = await prisma.orderExam.update({
     where: { id: orderExamId },

@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react"
 import type { ExamTemplate, Clinic } from "@prisma/client"
 import { PAYMENT_METHODS, formatCOP } from "@/lib/payment"
+import { QUINCENAL, termLabel } from "@/lib/creditTerms"
 
 // Formulario de ingreso de una muestra/orden. Lo usan el staff (/muestras/nueva) y las clínicas
 // desde el Portal Vet (/portal-vet/nueva), para que ambos pidan exactamente los mismos datos.
@@ -65,7 +66,9 @@ export default function OrderForm({
   const noCharge = clinics?.find(c => c.id === clinicId)?.noCharge ?? false
   const branchOptions = clinics ? clinics.find(c => c.id === clinicId)?.branches ?? [] : ownBranches ?? []
   const creditLine = creditLines.find(l => l.clinicId === clinicId)
-  const mode = payMode === "credit" && !creditLine ? "" : payMode
+  // En mora (congelado) no hay crédito nuevo; con línea quincenal, lo no pagado queda a crédito solo
+  const autoCredit = !!creditLine && creditLine.termDays === QUINCENAL && !creditLine.inMora
+  const mode = payMode === "credit" && (!creditLine || creditLine.inMora) ? "" : payMode === "" && autoCredit ? "credit" : payMode
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -236,10 +239,12 @@ export default function OrderForm({
                 </span>
               </p>
               <div className="w-full flex flex-wrap items-center gap-x-5 gap-y-2">
-                <label className="flex items-center gap-2 font-sans text-sm text-ink cursor-pointer">
-                  <input type="radio" name="payMode" value="" checked={mode === ""} onChange={() => setPayMode("")} className="w-4 h-4 accent-salvia-700" />
-                  Pendiente de pago
-                </label>
+                {!autoCredit && (
+                  <label className="flex items-center gap-2 font-sans text-sm text-ink cursor-pointer">
+                    <input type="radio" name="payMode" value="" checked={mode === ""} onChange={() => setPayMode("")} className="w-4 h-4 accent-salvia-700" />
+                    Pendiente de pago
+                  </label>
+                )}
                 <label className="flex items-center gap-2 font-sans text-sm text-ink cursor-pointer">
                   <input type="radio" name="payMode" value="paid" checked={mode === "paid"} onChange={() => setPayMode("paid")} className="w-4 h-4 accent-salvia-700" />
                   Ya pagó
@@ -249,10 +254,10 @@ export default function OrderForm({
                     {PAYMENT_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
                   </select>
                 )}
-                {creditLine && (
+                {creditLine && !creditLine.inMora && (
                   <label className="flex items-center gap-2 font-sans text-sm text-ink cursor-pointer">
                     <input type="radio" name="payMode" value="credit" checked={mode === "credit"} onChange={() => setPayMode("credit")} className="w-4 h-4 accent-salvia-700" />
-                    A crédito ({creditLine.termDays} días)
+                    A crédito ({termLabel(creditLine.termDays)})
                   </label>
                 )}
               </div>
@@ -264,7 +269,7 @@ export default function OrderForm({
                     <strong className="block text-red-700">Con esta orden queda sobre cupo ({formatCOP(creditLine.used + total)}). Se puede registrar igual.</strong>
                   )}
                   {creditLine.inMora && (
-                    <strong className="block text-red-700">El cliente tiene facturas vencidas: sus resultados a crédito quedan retenidos hasta que pague.</strong>
+                    <strong className="block text-red-700">Crédito congelado: el cliente tiene facturas vencidas. Esta orden no puede ir a crédito y sus resultados a crédito quedan retenidos hasta que pague.</strong>
                   )}
                 </p>
               )}

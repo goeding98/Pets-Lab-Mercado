@@ -5,7 +5,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { canManageCredit, canSeeCartera } from "@/lib/permissions"
-import { addDays, daysBetween, getClinicCredits, todayKey } from "@/lib/credit"
+import { addDays, daysBetween, getClinicCredits, termLabel, todayKey } from "@/lib/credit"
 import { formatCOP } from "@/lib/payment"
 
 export const metadata: Metadata = { title: "Cartera" }
@@ -89,7 +89,7 @@ export default async function CarteraPage({ searchParams }: { searchParams: { ve
                   <div className="min-w-0">
                     <p className="font-sans text-[15px] font-medium text-ink">{c.name}</p>
                     <p className="font-sans text-xs text-ink-2 mt-0.5">
-                      {c.line ? `Cupo ${formatCOP(c.line.limit)} · ${c.line.termDays} días${c.line.active ? "" : " · línea cerrada"}` : "Sin línea"}
+                      {c.line ? `Cupo ${formatCOP(c.line.limit)} · ${termLabel(c.line.termDays)}${c.line.active ? "" : " · línea cerrada"}` : "Sin línea"}
                       {" · "}{c.orders.length} {c.orders.length === 1 ? "orden pendiente" : "órdenes pendientes"}
                     </p>
                   </div>

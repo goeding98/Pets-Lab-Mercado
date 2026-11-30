@@ -7,6 +7,7 @@ import { createWithOrderNumber, examsWithListPrice, resolveBranch } from "@/lib/
 import { computeNetPrice } from "@/lib/billing"
 import { PAYMENT_METHODS } from "@/lib/payment"
 import { assertOrderableTemplates } from "@/lib/catalog"
+import { autoCreditDays, getClinicCredit } from "@/lib/credit"
 
 export async function createLabOrder(session: Session, formData: FormData) {
   const templateIds = formData.getAll("templateIds") as string[]
@@ -21,11 +22,14 @@ export async function createLabOrder(session: Session, formData: FormData) {
   const payMode = formData.get("payMode") ?? (formData.get("paid") === "1" ? "paid" : "")
   const paidUpfront = payMode === "paid" && can(session.user.role, "pagos")
     && PAYMENT_METHODS.some(m => m.value === method)
-  // "A crédito": solo con línea activa del cliente (/credito); copia su plazo
+  // "A crédito": solo con línea activa del cliente (/credito) y sin mora (congelado); copia su plazo. Con línea quincenal
+  // es automático (lib/credit.ts: autoCreditDays), salvo que se registre como ya pagada.
   const creditLine = payMode === "credit" && clinicId && can(session.user.role, "pagos")
     ? await prisma.creditLine.findUnique({ where: { clinicId } })
     : null
-  const creditDays = creditLine?.active ? creditLine.termDays : null
+  const creditDays = paidUpfront ? null
+    : creditLine?.active && !(await getClinicCredit(clinicId!)).inMora ? creditLine.termDays
+    : await autoCreditDays(clinicId)
   const exams = paidUpfront
     ? listed.map(e => ({ ...e, amountPaid: computeNetPrice(e.price, e.discountType, e.discountValue), paymentTerm: "CONTADO", paymentMethod: method as string }))
     : creditDays != null

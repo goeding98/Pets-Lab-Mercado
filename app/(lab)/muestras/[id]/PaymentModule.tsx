@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { setOrderPaid } from "@/actions/payments"
 import { setOrderCredit } from "@/actions/credit"
 import { PAYMENT_METHODS, formatCOP, type OrderPayment } from "@/lib/payment"
+import { termLabel } from "@/lib/creditTerms"
 
 // Pago de la muestra (arriba en el detalle). Marcar "Pagado" registra el pago completo en Caja y
 // libera el resultado a la clínica; mientras no haya pago, el resultado queda retenido.
@@ -105,7 +106,7 @@ export default function PaymentModule({
       {payment.onCredit && (
         <div className="flex flex-wrap items-center gap-3 mt-3">
           <span className="font-mono text-[9px] tracking-[0.18em] uppercase bg-azul-700 text-bone px-2 py-1">
-            A crédito · {credit?.days} días{credit?.due ? ` · vence ${fmtDay(credit.due)}` : ""}
+            A crédito · {credit?.days != null ? termLabel(credit.days) : ""}{credit?.due ? ` · vence ${fmtDay(credit.due)}` : ""}
           </span>
           {canMark && !payment.fullyPaid && (
             <button type="button" onClick={() => toggleCredit(false)} disabled={pending} className="font-mono text-[9px] tracking-[0.15em] uppercase text-ink-2 hover:text-red-700 underline">
@@ -114,11 +115,11 @@ export default function PaymentModule({
           )}
         </div>
       )}
-      {!payment.onCredit && canMark && credit?.line && !payment.fullyPaid && payment.total > 0 && (
+      {!payment.onCredit && canMark && credit?.line && !credit.inMora && !payment.fullyPaid && payment.total > 0 && (
         <div className="flex flex-wrap items-center gap-3 mt-3">
           <button type="button" onClick={() => toggleCredit(true)} disabled={pending}
             className="border border-azul-700 text-azul-700 bg-white font-mono text-[9px] tracking-[0.15em] uppercase px-3 py-1.5 hover:bg-azul-50">
-            {pending ? "Guardando…" : `Pasar a crédito (${credit.line.termDays} días)`}
+            {pending ? "Guardando…" : `Pasar a crédito (${termLabel(credit.line.termDays)})`}
           </button>
           <span className="font-sans text-[11px] text-ink-2">
             Cupo {formatCOP(credit.line.limit)} · debe {formatCOP(credit.line.used)}

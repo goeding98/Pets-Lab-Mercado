@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db"
 import { createWithOrderNumber, examsWithListPrice, resolveBranch } from "@/lib/orders"
 import { assertOrderableTemplates } from "@/lib/catalog"
 import { DEMO_CLINIC_ID, pickupForNewRequest, pickupsEnabled } from "@/lib/pickups"
+import { autoCreditDays } from "@/lib/credit"
 
 const onlyDigits = (s: string) => s.replace(/\D/g, "")
 
@@ -115,7 +116,10 @@ export async function createPortalOrder(formData: FormData): Promise<{ error?: s
     : { pickupId: null as string | null, added: false, deadline: null }
   if ("error" in pickup) return { error: pickup.error }
 
-  const exams = await examsWithListPrice(templateIds, clinicId)
+  const listed = await examsWithListPrice(templateIds, clinicId)
+  // Línea de crédito quincenal: la solicitud queda a crédito sola (lib/credit.ts)
+  const creditDays = await autoCreditDays(clinicId)
+  const exams = creditDays != null ? listed.map(e => ({ ...e, paymentTerm: "CREDITO" })) : listed
   try {
     await createWithOrderNumber(orderNumber => prisma.order.create({
       data: {
@@ -133,6 +137,7 @@ export async function createPortalOrder(formData: FormData): Promise<{ error?: s
         source: "PORTAL",
         notes: get("notes"),
         pickupId: pickup.pickupId,
+        creditDays,
         exams: {
           create: exams,
         },

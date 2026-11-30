@@ -90,7 +90,7 @@ export default async function MuestrasPage({
       p: order.clinic?.noCharge
         ? { label: "Sin cobro", className: "bg-salvia-50 text-salvia-700" }
         : pay.onCredit && !pay.fullyPaid
-          ? { label: `Crédito ${order.creditDays}d`, className: "bg-azul-100 text-azul-800" }
+          ? { label: order.creditDays === 0 ? "Crédito quincenal" : `Crédito ${order.creditDays}d`, className: "bg-azul-100 text-azul-800" }
           : getOrderPaymentStatus(order.exams),
       // Resultado listo pero sin pago: la clínica no lo ve (lib/payment.ts)
       retenido: order.exams.some(e => e.status === "COMPLETADO") && !pay.released,

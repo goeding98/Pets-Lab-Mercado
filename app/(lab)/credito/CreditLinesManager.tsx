@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation"
 import { saveCreditLine, setCreditLineActive } from "@/actions/credit"
 import { formatCOP } from "@/lib/payment"
 
-const TERMS = [15, 30]
-const LIMITS = Array.from({ length: 10 }, (_, i) => (i + 1) * 1_000_000)
-const mm = (n: number) => `${n / 1_000_000} MM`
+import { CREDIT_LIMITS as LIMITS, CREDIT_TERMS as TERMS, termLabel } from "@/lib/creditTerms"
+
+const mm = (n: number) => `${String(n / 1_000_000).replace(".", ",")} MM`
 
 type Row = {
   id: string; clinicId: string; clinicName: string; limit: number; termDays: number; active: boolean
@@ -40,7 +40,7 @@ export default function CreditLinesManager({ clinics, rows }: { clinics: { id: s
     startTransition(async () => {
       const res = await saveCreditLine(clinicId, limit, termDays)
       if (res.error) return setError(res.error)
-      setOk(`${existing ? "Línea actualizada" : "Línea abierta"}: ${name} · ${mm(limit)} a ${termDays} días.`)
+      setOk(`${existing ? "Línea actualizada" : "Línea abierta"}: ${name} · ${mm(limit)} · ${termLabel(termDays)}.`)
       setClinicId("")
       router.refresh()
     })
@@ -77,7 +77,7 @@ export default function CreditLinesManager({ clinics, rows }: { clinics: { id: s
           <label className="block">
             <span className="block font-mono text-[8px] tracking-[0.18em] uppercase text-ink-2 mb-1">Plazo</span>
             <select value={termDays} onChange={e => setTermDays(Number(e.target.value))} className={`${input} w-full`}>
-              {TERMS.map(t => <option key={t} value={t}>{t} días</option>)}
+              {TERMS.map(t => <option key={t} value={t}>{t === 0 ? "Quincenal (corte 15 y fin de mes)" : `${t} días por factura`}</option>)}
             </select>
           </label>
           <label className="block">
@@ -91,9 +91,15 @@ export default function CreditLinesManager({ clinics, rows }: { clinics: { id: s
             {pending ? "Guardando…" : existing ? (existing.active ? "Guardar cambios" : "Reabrir línea") : "Abrir línea"}
           </button>
         </div>
+        {termDays === 0 && (
+          <p className="font-sans text-[12px] text-ink-2 mt-2">
+            Quincenal: todo lo del 1 al 15 se paga el 16, y lo del 16 a fin de mes se paga el 1. Las órdenes del cliente quedan a
+            crédito solas. Si no paga ese día, al siguiente se congela: sin crédito nuevo y resultados a crédito retenidos.
+          </p>
+        )}
         {existing && (
           <p className="font-sans text-[12px] text-ink-2 mt-2">
-            Este cliente ya tiene línea ({mm(existing.limit)} · {existing.termDays} días{existing.active ? "" : " · cerrada"}). Al guardar se
+            Este cliente ya tiene línea ({mm(existing.limit)} · {termLabel(existing.termDays)}{existing.active ? "" : " · cerrada"}). Al guardar se
             actualiza; las órdenes que ya están a crédito conservan su plazo.
           </p>
         )}
@@ -114,7 +120,7 @@ export default function CreditLinesManager({ clinics, rows }: { clinics: { id: s
                   <div className="min-w-0">
                     <p className="font-sans text-[15px] font-medium text-ink">{r.clinicName}</p>
                     <p className="font-sans text-xs text-ink-2 mt-0.5">
-                      Cupo {formatCOP(r.limit)} · {r.termDays} días · desde {r.since} · {r.by}
+                      Cupo {formatCOP(r.limit)} · {termLabel(r.termDays)} · desde {r.since} · {r.by}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

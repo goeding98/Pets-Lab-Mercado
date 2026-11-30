@@ -5,7 +5,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { can, canSeeCartera } from "@/lib/permissions"
-import { daysBetween, getClinicCredit, todayKey } from "@/lib/credit"
+import { daysBetween, getClinicCredit, termLabel, todayKey } from "@/lib/credit"
 import { PAYMENT_METHODS, formatCOP } from "@/lib/payment"
 import { formatDateTime } from "@/lib/dates"
 import PaymentForm, { DeletePaymentButton } from "./PaymentForm"
@@ -31,6 +31,10 @@ export default async function CarteraClientePage({ params }: { params: { clinicI
   const today = todayKey()
   const canOpenOrders = can(session?.user.role, "muestras.ver")
   const methodLabel = (m: string) => PAYMENT_METHODS.find(x => x.value === m)?.label ?? m
+  // Lo que se cobra en cada fecha (con plazo quincenal, un cobro por corte)
+  const byDue = new Map<string, number>()
+  for (const o of credit.orders) byDue.set(o.due, (byDue.get(o.due) ?? 0) + o.balance)
+  const cortes = Array.from(byDue.entries()).sort((a, b) => a[0].localeCompare(b[0]))
 
   return (
     <div className="px-4 py-5 md:px-8 md:py-8 max-w-5xl">
@@ -42,7 +46,7 @@ export default async function CarteraClientePage({ params }: { params: { clinicI
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 my-6">
         {([
-          ["Cupo", credit.line ? `${formatCOP(credit.line.limit)} · ${credit.line.termDays} d${credit.line.active ? "" : " (cerrada)"}` : "Sin línea", ""],
+          ["Cupo", credit.line ? `${formatCOP(credit.line.limit)} · ${termLabel(credit.line.termDays)}${credit.line.active ? "" : " (cerrada)"}` : "Sin línea", ""],
           ["Debe", formatCOP(credit.used), ""],
           ["Vencido", formatCOP(credit.overdue), credit.overdue > 0 ? "text-red-700" : ""],
           ["Disponible", credit.line ? formatCOP(Math.max(credit.line.limit - credit.used, 0)) : "—", credit.overLimit ? "text-amber-800" : ""],
@@ -53,6 +57,19 @@ export default async function CarteraClientePage({ params }: { params: { clinicI
           </div>
         ))}
       </div>
+
+      {cortes.length > 0 && (
+        <div className="border border-black/10 bg-white px-4 py-3 mb-6">
+          <p className="font-mono text-[8px] tracking-[0.18em] uppercase text-ink-2 mb-1.5">Cobros por fecha</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 font-sans text-sm">
+            {cortes.map(([due, amount]) => (
+              <span key={due} className={due < today ? "text-red-700 font-medium" : "text-ink"}>
+                {due < today ? "Vencido" : due === today ? "Hoy" : "Paga el"} {fmtDay(due)}: <b>{formatCOP(amount)}</b>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {credit.used > 0 && <PaymentForm clinicId={clinic.id} debt={credit.used} today={today} />}
 
@@ -83,7 +100,7 @@ export default async function CarteraClientePage({ params }: { params: { clinicI
                     <td className="px-3 py-2 font-sans text-xs text-ink-2">
                       {o.invoiceNumber && !o.invoiceNumber.startsWith("EMITIENDO") ? <>{o.invoiceNumber}<span className="block text-[10px]">{fmtDay(o.invoiceDay)}</span></> : "Por facturar"}
                     </td>
-                    <td className="px-3 py-2 font-sans text-xs">{fmtDay(o.due)}<span className="block text-[10px] text-ink-2">{o.creditDays} días</span></td>
+                    <td className="px-3 py-2 font-sans text-xs">{fmtDay(o.due)}<span className="block text-[10px] text-ink-2">{termLabel(o.creditDays)}</span></td>
                     <td className="px-3 py-2 font-sans text-xs">{formatCOP(o.total)}</td>
                     <td className="px-3 py-2 font-sans text-xs">{formatCOP(o.paid)}</td>
                     <td className="px-3 py-2 font-sans text-xs font-medium">{formatCOP(o.balance)}</td>

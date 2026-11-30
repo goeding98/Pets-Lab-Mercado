@@ -2,6 +2,7 @@ import { randomBytes } from "crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "./db"
 import { computeNetPrice } from "./billing"
+import { QUINCENAL, daysBetween, dueDateOf, todayKey } from "./credit"
 import { SiigoError, createSiigoInvoice, getSiigoSettings, missingForSiigo, siigoReady, type SiigoClient, type SiigoSettings } from "./siigo"
 
 // Emisión de facturas en Siigo: la usan el botón de Facturación (actions/siigo.ts) y la facturación
@@ -62,8 +63,9 @@ export async function invoiceOrders(settings: SiigoSettings, orderIds: string[],
       split.credit += net - paid
     }
     const who = orders[0].clinic?.name ?? (orders.map(o => o.ownerName).filter(Boolean).join(", ") || "particular")
-    // Órdenes a crédito: lo por cobrar vence a su plazo (15 o 30 días)
-    const creditDays = orders.map(o => o.creditDays).filter((d): d is number => d != null)
+    // Órdenes a crédito: lo por cobrar vence a su plazo (15 o 30 días; quincenal = días de hoy a su fecha de corte)
+    const creditDays = orders.filter(o => o.creditDays != null)
+      .map(o => o.creditDays === QUINCENAL ? Math.max(daysBetween(todayKey(), dueDateOf(o)!), 0) : o.creditDays!)
     const inv = await createSiigoInvoice(
       settings,
       consumidorFinal ? null : client,
