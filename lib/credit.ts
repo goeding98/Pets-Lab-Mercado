@@ -23,8 +23,8 @@ export function daysBetween(from: string, to: string) {
 // crédito retenidos). Con línea quincenal activa las órdenes quedan a crédito solas (lib/createLabOrder.ts, Portal Vet).
 import { QUINCENAL } from "./creditTerms"
 export { QUINCENAL, CREDIT_TERMS, CREDIT_LIMITS, termLabel } from "./creditTerms"
-// Piloto Manzanares: lo registrado hasta el 30/11/2026 (antes del primer corte) se paga el 15/12/2026
-const QUINCENAL_INICIO = { hasta: "2026-11-30", vence: "2026-12-15" }
+// Piloto Manzanares: lo registrado hasta el 30/11/2026 va en la misma bolsa que lo del 1 al 15/12: se paga el 16/12/2026
+const QUINCENAL_INICIO = { hasta: "2026-11-30", vence: "2026-12-16" }
 
 export function quincenaDue(day: string) {
   if (day <= QUINCENAL_INICIO.hasta) return QUINCENAL_INICIO.vence
