@@ -5,7 +5,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { canSeeBonos } from "@/lib/permissions"
-import { clock, hhmm, jornadas, type JornadaRow } from "@/lib/jornada"
+import { clock, extraMin, hhmm, jornadasCompletas, type JornadaRow } from "@/lib/jornada"
 import { RANGOS, fmtDay, resolveRange, weekday } from "@/lib/jornadaRange"
 
 export const metadata: Metadata = { title: "Jornada mensajeros" }
@@ -17,39 +17,33 @@ const STATE: Record<string, [string, string]> = {
   TERMINADA: ["Terminada", "bg-black/[0.06] text-ink"],
   SIN_TERMINAR: ["No terminó", "bg-red-100 text-red-800"],
   SIN_INICIAR: ["No ha comenzado", "bg-red-100 text-red-800"],
+  NO_TRABAJO: ["No trabajó", "bg-black/[0.04] text-ink-2"],
 }
+const stateKey = (x: JornadaRow, today: string) =>
+  x.open ? "SIN_TERMINAR" : x.state !== "SIN_INICIAR" ? x.state : x.day === today ? "SIN_INICIAR" : "NO_TRABAJO"
 
-// Horas de los mensajeros (jornada del Día a día, lib/jornada.ts). Comercial, Michel y Guillermo (canSeeBonos).
+// Horas de los mensajeros (jornada del Día a día, lib/jornada.ts): todos los días del periodo, con descansos y horas
+// extra (más de 7 h trabajadas). Comercial, Michel y Guillermo (canSeeBonos).
 export default async function JornadaPage({ searchParams }: { searchParams: { rango?: string; desde?: string; hasta?: string; m?: string } }) {
   const session = await getServerSession(authOptions)
   if (!canSeeBonos(session?.user.role, session?.user.email)) redirect("/dashboard")
 
   const r = resolveRange(searchParams)
-  const [all, messengers] = await Promise.all([
-    jornadas(r.from, r.to, r.today),
+  const m = searchParams.m ?? ""
+  const [rows, messengers] = await Promise.all([
+    jornadasCompletas(r.from, r.to, r.today, m || null),
     prisma.user.findMany({ where: { role: "DOMICILIARIO" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ])
-  const m = searchParams.m ?? ""
-  let rows: (JornadaRow | { userId: string; userName: string; day: string; state: "SIN_INICIAR" })[] = all.filter(x => !m || x.userId === m)
-  // Hoy: también los mensajeros que todavía no han comenzado
-  if (r.to === r.today) {
-    for (const u of messengers) {
-      if ((!m || m === u.id) && !all.some(x => x.userId === u.id && x.day === r.today)) rows.push({ userId: u.id, userName: u.name, day: r.today, state: "SIN_INICIAR" })
-    }
-    rows = rows.sort((a, b) => b.day.localeCompare(a.day) || a.userName.localeCompare(b.userName))
-  }
-  const worked = all.filter(x => !m || x.userId === m)
-  const totals = new Map<string, { name: string; days: number; worked: number; rest: number; open: number }>()
-  for (const x of worked) {
-    const t = totals.get(x.userId) ?? { name: x.userName, days: 0, worked: 0, rest: 0, open: 0 }
-    t.days++; t.worked += x.workedMin; t.rest += x.breakMin; if (x.open) t.open++
+  // Más reciente primero en pantalla
+  const list = [...rows].sort((a, b) => b.day.localeCompare(a.day) || a.userName.localeCompare(b.userName))
+  const totals = new Map<string, { name: string; days: number; worked: number; rest: number; extra: number; open: number }>()
+  for (const x of rows) {
+    const t = totals.get(x.userId) ?? { name: x.userName, days: 0, worked: 0, rest: 0, extra: 0, open: 0 }
+    if (x.start) t.days++
+    t.worked += x.workedMin; t.rest += x.breakMin; t.extra += extraMin(x.workedMin); if (x.open) t.open++
     totals.set(x.userId, t)
   }
-  const qs = (extra: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(r.key === "rango" ? { desde: r.from, hasta: r.to } : { rango: r.key }), ...(m ? { m } : {}), ...extra })
-    for (const [k, v] of Array.from(p.entries())) if (!v) p.delete(k)
-    return p.toString()
-  }
+  const qs = new URLSearchParams({ ...(r.key === "rango" ? { desde: r.from, hasta: r.to } : { rango: r.key }), ...(m ? { m } : {}) }).toString()
   const linkCls = (on: boolean) => `font-sans text-sm px-3.5 py-2 border ${on ? "bg-salvia-700 border-salvia-700 text-bone font-medium" : "bg-white border-black/20 text-ink hover:border-salvia-700"}`
 
   return (
@@ -59,10 +53,11 @@ export default async function JornadaPage({ searchParams }: { searchParams: { ra
           <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase">Mensajeros</p>
           <h1 className="font-serif text-[24px] md:text-[28px] font-medium tracking-[-0.02em] mt-1">Jornada de los mensajeros</h1>
           <p className="font-sans text-[13px] text-ink-2 mt-1 max-w-2xl">
-            Lo que marcan en el Día a día: comenzar, descansos y terminar. Las horas trabajadas no incluyen los descansos.
+            Lo que marcan en el Día a día. Jornada: 7 h trabajadas + 1 h de descanso; lo que pase de 7 h trabajadas en el día es
+            hora extra. Las horas trabajadas no incluyen los descansos.
           </p>
         </div>
-        <a href={`/jornada-mensajeros/csv?${qs({})}`} className="border border-salvia-700 text-salvia-700 font-mono text-[10px] tracking-[0.18em] uppercase px-4 py-2.5 hover:bg-salvia-50">
+        <a href={`/jornada-mensajeros/excel?${qs}`} className="border border-salvia-700 text-salvia-700 font-mono text-[10px] tracking-[0.18em] uppercase px-4 py-2.5 hover:bg-salvia-50">
           Descargar Excel
         </a>
       </div>
@@ -94,9 +89,13 @@ export default async function JornadaPage({ searchParams }: { searchParams: { ra
           {Array.from(totals.values()).map(t => (
             <div key={t.name} className="border border-black/10 bg-white px-4 py-3">
               <p className="font-sans text-[15px] font-medium text-ink">{t.name}</p>
-              <p className="font-sans text-xl font-medium text-ink mt-0.5">{hhmm(t.worked)}</p>
+              <p className="font-sans text-xl font-medium text-ink mt-0.5">
+                {hhmm(t.worked)}
+                {t.extra > 0 && <span className="text-[14px] text-amber-800"> · {hhmm(t.extra)} extra</span>}
+              </p>
               <p className="font-sans text-xs text-ink-2">
-                {t.days} {t.days === 1 ? "día" : "días"} · promedio {hhmm(Math.round(t.worked / t.days))} · descanso {hhmm(t.rest)}
+                {t.days} {t.days === 1 ? "día trabajado" : "días trabajados"}
+                {t.days > 0 && ` · promedio ${hhmm(Math.round(t.worked / t.days))}`} · descanso {hhmm(t.rest)}
                 {t.open > 0 && <b className="text-red-700"> · {t.open} sin terminar</b>}
               </p>
             </div>
@@ -104,40 +103,34 @@ export default async function JornadaPage({ searchParams }: { searchParams: { ra
         </div>
       )}
 
-      {rows.length === 0 ? (
-        <p className="border border-black/10 bg-white px-4 py-8 text-center font-sans text-sm text-ink-2">No hay jornadas en estas fechas.</p>
+      {list.length === 0 ? (
+        <p className="border border-black/10 bg-white px-4 py-8 text-center font-sans text-sm text-ink-2">No hay mensajeros en estas fechas.</p>
       ) : (
         <div className="border border-black/10 bg-white overflow-x-auto">
-          <table className="w-full text-sm min-w-[760px]">
+          <table className="w-full text-sm min-w-[900px]">
             <thead>
               <tr className="bg-salvia-50 border-b border-black/10 text-left">
-                {["Fecha", "Mensajero", "Comenzó", "Descansos", "Terminó", "Trabajado", "Estado"].map(h => (
+                {["Fecha", "Mensajero", "Comenzó", "Inicio descanso", "Fin descanso", "Tiempo descanso", "Terminó", "Trabajado", "Horas extra", "Estado"].map(h => (
                   <th key={h} className="px-3 py-2 font-mono text-[8px] tracking-[0.18em] uppercase text-salvia-700 font-normal">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {rows.map(x => {
-                const st = "workedMin" in x ? (x.open ? "SIN_TERMINAR" : x.state) : "SIN_INICIAR"
+              {list.map(x => {
+                const st = stateKey(x, r.today)
+                const ex = extraMin(x.workedMin)
+                const off = !x.start
                 return (
-                  <tr key={`${x.day}|${x.userId}`} className="border-b border-black/[0.06] align-top">
+                  <tr key={`${x.day}|${x.userId}`} className={`border-b border-black/[0.06] align-top ${off ? "text-ink-2/70" : ""}`}>
                     <td className="px-3 py-2 font-sans text-xs whitespace-nowrap">{weekday(x.day)} {fmtDay(x.day)}</td>
                     <td className="px-3 py-2 font-sans text-sm">{x.userName}</td>
-                    {"workedMin" in x ? (
-                      <>
-                        <td className="px-3 py-2 font-sans text-sm whitespace-nowrap">{clock(x.start)}</td>
-                        <td className="px-3 py-2 font-sans text-xs text-ink-2">
-                          {x.breaks.length === 0 ? "—" : (
-                            <>
-                              <b className="text-ink">{hhmm(x.breakMin)}</b>
-                              {x.breaks.map((b, i) => <span key={i} className="block">{clock(b.from)} – {b.to ? clock(b.to) : "…"}</span>)}
-                            </>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 font-sans text-sm whitespace-nowrap">{clock(x.end)}</td>
-                        <td className="px-3 py-2 font-sans text-sm font-medium whitespace-nowrap">{hhmm(x.workedMin)}</td>
-                      </>
-                    ) : <td colSpan={4} className="px-3 py-2 font-sans text-xs text-ink-2">—</td>}
+                    <td className="px-3 py-2 font-sans text-sm whitespace-nowrap">{clock(x.start)}</td>
+                    <td className="px-3 py-2 font-sans text-sm whitespace-nowrap">{x.breaks.length ? x.breaks.map((b, i) => <span key={i} className="block">{clock(b.from)}</span>) : "—"}</td>
+                    <td className="px-3 py-2 font-sans text-sm whitespace-nowrap">{x.breaks.length ? x.breaks.map((b, i) => <span key={i} className="block">{b.to ? clock(b.to) : "…"}</span>) : "—"}</td>
+                    <td className="px-3 py-2 font-sans text-sm whitespace-nowrap">{hhmm(x.breakMin)}</td>
+                    <td className="px-3 py-2 font-sans text-sm whitespace-nowrap">{clock(x.end)}</td>
+                    <td className="px-3 py-2 font-sans text-sm font-medium whitespace-nowrap">{hhmm(x.workedMin)}</td>
+                    <td className={`px-3 py-2 font-sans text-sm whitespace-nowrap ${ex ? "text-amber-800 font-semibold" : ""}`}>{ex ? hhmm(ex) : "—"}</td>
                     <td className="px-3 py-2">
                       <span className={`font-mono text-[8px] tracking-[0.15em] uppercase px-2 py-0.5 whitespace-nowrap ${STATE[st][1]}`}>{STATE[st][0]}</span>
                     </td>

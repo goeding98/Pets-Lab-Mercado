@@ -63,7 +63,7 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   (`onDuty`). `/jornada-mensajeros` (Comercial, Michel y Guillermo: `canSeeBonos`): por día y mensajero inicio, descansos,
   fin, horas trabajadas (sin descansos) y estado ("No ha comenzado" hoy para los DOMICILIARIO sin marcar; "No terminó" =
   día pasado sin Terminar, cuenta hasta el último toque). Filtro hoy/ayer/semana/mes/rango + mensajero
-  (`lib/jornadaRange.ts`) y descarga CSV para Excel con el mismo filtro.
+  (`lib/jornadaRange.ts`) y descarga en Excel .xlsx (`lib/jornadaExcel.ts`, exceljs: hojas Resumen y Detalle) con el mismo filtro. Salen TODOS los días del periodo por mensajero (`jornadasCompletas`; los no trabajados en cero). Horas extra = trabajado por encima de 7 h al día (`JORNADA_MIN`, `extraMin`), con total. Datos ficticios de prueba: `WorkEvent.id` empieza por "demo-".
 - Beneficio de los mensajeros (`lib/bonus.ts: monthBonus`, `/beneficio-mensajeros`, `actions/bonus.ts`, modelo `BonusPayment`):
   se paga por mes. Paquete = `RouteVisit` con `unscheduled` y sin `reopenedAt`. Estado según sus órdenes: CONFIRMADO (alguna
   EN_PROCESO/COMPLETADA, se paga `BONO_PAQUETE`), POR_CONFIRMAR (todas RECIBIDA: el mensajero las registra como recibidas en la

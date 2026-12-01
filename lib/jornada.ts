@@ -79,5 +79,32 @@ export async function jornadas(from: string, to: string, today: string): Promise
     .sort((a, b) => b.day.localeCompare(a.day) || a.userName.localeCompare(b.userName))
 }
 
-export const hhmm = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`
+// Jornada máxima: 7 h trabajadas (+1 h de descanso), empiece a la hora que empiece. Lo que pase es hora extra.
+export const JORNADA_MIN = 7 * 60
+export const extraMin = (workedMin: number) => Math.max(workedMin - JORNADA_MIN, 0)
+
+// Todos los días del periodo (hasta hoy) para cada mensajero, también los que no trabajó (en cero). Mensajeros = los
+// DOMICILIARIO (menos la cuenta de prueba) y cualquiera que haya marcado jornada en el periodo.
+export async function jornadasCompletas(from: string, to: string, today: string, userId?: string | null): Promise<JornadaRow[]> {
+  const worked = (await jornadas(from, to, today)).filter(x => !userId || x.userId === userId)
+  const users = new Map<string, string>()
+  const staff = await prisma.user.findMany({ where: { role: "DOMICILIARIO", NOT: { email: { startsWith: "mensajeroprueba" } } }, select: { id: true, name: true } })
+  for (const u of staff) if (!userId || u.id === userId) users.set(u.id, u.name)
+  for (const x of worked) users.set(x.userId, x.userName)
+  const out: JornadaRow[] = []
+  const last = to < today ? to : today
+  for (let d = from; d <= last; d = nextDay(d)) {
+    for (const [id, name] of Array.from(users.entries())) {
+      out.push(worked.find(x => x.userId === id && x.day === d) ?? { userId: id, userName: name, day: d, ...summarize([], d === today) })
+    }
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day) || a.userName.localeCompare(b.userName))
+}
+function nextDay(d: string) {
+  const x = new Date(`${d}T12:00:00Z`)
+  x.setUTCDate(x.getUTCDate() + 1)
+  return x.toISOString().slice(0, 10)
+}
+
+export const hhmm =(min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`
 export const clock = (d: Date | null) => (d ? d.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" }) : "—")
