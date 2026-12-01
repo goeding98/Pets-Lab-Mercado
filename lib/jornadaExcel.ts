@@ -47,6 +47,9 @@ export async function jornadaXlsx(rows: JornadaRow[], r: { from: string; to: str
     { header: "Horas trabajadas", key: "h", width: 13, style: { numFmt: DUR } },
     { header: "Horas extra", key: "x", width: 12, style: { numFmt: DUR } },
     { header: "Días con horas extra", key: "dx", width: 13 },
+    { header: "Horas nocturnas", key: "nn", width: 12, style: { numFmt: DUR } },
+    { header: "Horas dominicales", key: "dd", width: 12, style: { numFmt: DUR } },
+    { header: "Dominicales nocturnas", key: "dn", width: 13, style: { numFmt: DUR } },
     { header: "Tiempo de descanso", key: "b", width: 13, style: { numFmt: DUR } },
     { header: "Promedio por día trabajado", key: "p", width: 15, style: { numFmt: DUR } },
     { header: "Días sin terminar", key: "o", width: 12 },
@@ -58,12 +61,15 @@ export async function jornadaXlsx(rows: JornadaRow[], r: { from: string; to: str
     res.addRow({
       n: rs[0].userName, dp: rs.length, d: days, h: dur(w), x: dur(rs.reduce((n, x) => n + extraMin(x.workedMin), 0)),
       dx: rs.filter(x => extraMin(x.workedMin) > 0).length, b: dur(rs.reduce((n, x) => n + x.breakMin, 0)),
+      nn: dur(rs.reduce((n, x) => n + x.nightMin, 0)), dd: dur(rs.reduce((n, x) => n + x.sundayMin, 0)),
+      dn: dur(rs.reduce((n, x) => n + x.sundayNightMin, 0)),
       p: dur(days ? Math.round(w / days) : 0), o: rs.filter(x => x.open).length,
     })
   }
   res.addRow([])
   res.addRow([`Periodo: ${periodo}`]).font = { italic: true, color: { argb: "FF666666" } }
   res.addRow(["Jornada: 7 h trabajadas + 1 h de descanso. Horas extra = lo trabajado por encima de 7 h cada día."]).font = { italic: true, color: { argb: "FF666666" } }
+  res.addRow(["Nocturna: de 7 pm a 5 am. Dominical: las 24 h del domingo. Un domingo de noche cuenta en las dos (Dominicales nocturnas)."]).font = { italic: true, color: { argb: "FF666666" } }
 
   // Detalle: todos los días, por mensajero, con total
   const det = wb.addWorksheet("Detalle")
@@ -78,6 +84,8 @@ export async function jornadaXlsx(rows: JornadaRow[], r: { from: string; to: str
     { header: "Terminó", key: "e", width: 11 },
     { header: "Horas trabajadas", key: "h", width: 11, style: { numFmt: DUR } },
     { header: "Horas extra", key: "x", width: 10, style: { numFmt: DUR } },
+    { header: "Horas nocturnas (7 pm–5 am)", key: "nn", width: 13, style: { numFmt: DUR } },
+    { header: "Horas dominicales", key: "dd", width: 12, style: { numFmt: DUR } },
     { header: "Estado", key: "s", width: 15 },
   ]
   head(det)
@@ -87,8 +95,14 @@ export async function jornadaXlsx(rows: JornadaRow[], r: { from: string; to: str
       const row = det.addRow({
         n: x.userName, f: fmtDay(x.day), wd: weekday(x.day), i: x.start ? clock(x.start) : "",
         bi: x.breaks.map(b => clock(b.from)).join("\n"), bf: x.breaks.map(b => (b.to ? clock(b.to) : "…")).join("\n"),
-        b: dur(x.breakMin), e: x.end ? clock(x.end) : "", h: dur(x.workedMin), x: dur(extraMin(x.workedMin)), s: estado(x, r.today),
+        b: dur(x.breakMin), e: x.end ? clock(x.end) : "", h: dur(x.workedMin), x: dur(extraMin(x.workedMin)),
+        nn: dur(x.nightMin), dd: dur(x.sundayMin), s: estado(x, r.today),
       })
+      // Recargos resaltados: nocturna (morado) y dominical (azul)
+      if (x.nightMin > 0) row.getCell("nn").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDE4FB" } }
+      if (x.sundayMin > 0) row.getCell("dd").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } }
+      if (x.nightMin > 0) row.getCell("nn").font = { bold: true, color: { argb: "FF6D28D9" } }
+      if (x.sundayMin > 0) row.getCell("dd").font = { bold: true, color: { argb: "FF1D4ED8" } }
       if (x.breaks.length > 1) row.alignment = { wrapText: true, vertical: "top" }
       if (!x.start) row.font = { color: { argb: "FF9CA3AF" } }
       if (extraMin(x.workedMin) > 0) row.getCell("x").font = { bold: true, color: { argb: "FFB45309" } }
@@ -96,7 +110,7 @@ export async function jornadaXlsx(rows: JornadaRow[], r: { from: string; to: str
     }
     const last = det.rowCount
     const t = det.addRow({ n: `Total ${rs[0].userName}`, f: `${rs.filter(x => x.start).length} días trabajados` })
-    for (const k of ["b", "h", "x"]) {
+    for (const k of ["b", "h", "x", "nn", "dd"]) {
       const col = det.getColumn(k).letter
       t.getCell(k).value = { formula: `SUM(${col}${first}:${col}${last})` }
     }

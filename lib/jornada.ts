@@ -27,7 +27,27 @@ export type DaySummary = {
   breaks: { from: Date; to: Date | null }[]
   workedMin: number
   breakMin: number
+  nightMin: number // trabajado entre 7 pm y 5 am (hora de Colombia)
+  sundayMin: number // trabajado en domingo (las 24 h); puede ser también nocturno
+  sundayNightMin: number // la parte del dominical que además es nocturna
   open: boolean // un día pasado que quedó sin "Terminar jornada"
+}
+
+// Recargos: nocturna de 7 pm a 5 am; dominical todo el domingo (se cruzan: domingo de noche cuenta en las dos)
+export const NOCHE_DESDE = 19, NOCHE_HASTA = 5
+function surcharges(intervals: [Date, Date][]) {
+  let night = 0, sunday = 0, sundayNight = 0
+  for (const [a, b] of intervals) {
+    for (let t = a.getTime(); t < b.getTime(); t += 60000) {
+      const local = new Date(t - 5 * 3600000) // Colombia, UTC-5 sin horario de verano
+      const h = local.getUTCHours()
+      const isNight = h >= NOCHE_DESDE || h < NOCHE_HASTA, isSunday = local.getUTCDay() === 0
+      if (isNight) night++
+      if (isSunday) sunday++
+      if (isNight && isSunday) sundayNight++
+    }
+  }
+  return { night, sunday, sundayNight }
 }
 
 // Minutos trabajados y de descanso. Si el día sigue abierto: hoy cuenta hasta ahora; un día pasado sin terminar cuenta
@@ -39,10 +59,11 @@ export function summarize(events: Ev[], isToday: boolean, now = new Date()): Day
   const breaks: DaySummary["breaks"] = []
   let worked = 0, rest = 0
   let since: Date | null = null, mode: "W" | "B" | null = null
+  const work: [Date, Date][] = []
   const close = (t: Date) => {
     if (since && mode) {
       const m = (t.getTime() - since.getTime()) / 60000
-      if (mode === "W") worked += m
+      if (mode === "W") { worked += m; work.push([since, t]) }
       else { rest += m; breaks[breaks.length - 1].to = t }
     }
   }
@@ -53,7 +74,8 @@ export function summarize(events: Ev[], isToday: boolean, now = new Date()): Day
     else { since = null; mode = null }
   }
   if (mode && isToday) close(now)
-  return { state, start, end, breaks, workedMin: Math.round(worked), breakMin: Math.round(rest), open: !isToday && state !== "TERMINADA" && !!start }
+  const { night, sunday, sundayNight } = surcharges(work)
+  return { state, start, end, breaks, workedMin: Math.round(worked), breakMin: Math.round(rest), nightMin: night, sundayMin: sunday, sundayNightMin: sundayNight, open: !isToday && state !== "TERMINADA" && !!start }
 }
 
 export async function todayEvents(userId: string, day: string) {
