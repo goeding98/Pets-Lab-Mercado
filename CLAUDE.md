@@ -57,6 +57,13 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   "Devolverme a…" (`reopenLastStop`): reabre la última parada cerrada de la vuelta con motivo obligatorio
   (`RouteVisit.reopenedAt/reopenReason`); esa visita deja de contar (ni hecha ni beneficio), la parada vuelve a ser la actual
   con sus muestras ya registradas, y si era "No estaba lista" el pedido vuelve a PENDIENTE (`reopenNotReady`).
+- Jornada de los mensajeros (`lib/jornada.ts`, modelo `WorkEvent`, `actions/routeDay.ts: workEvent`): en el Día a día
+  (`app/(lab)/dia-a-dia/Jornada.tsx`) tocan Comenzar jornada → Tomar descanso / Retomar jornada → Terminar jornada (hora
+  del servidor; transiciones en `NEXT`). La ruta solo se ve en jornada; las acciones de la ruta lo validan en el servidor
+  (`onDuty`). `/jornada-mensajeros` (Comercial, Michel y Guillermo: `canSeeBonos`): por día y mensajero inicio, descansos,
+  fin, horas trabajadas (sin descansos) y estado ("No ha comenzado" hoy para los DOMICILIARIO sin marcar; "No terminó" =
+  día pasado sin Terminar, cuenta hasta el último toque). Filtro hoy/ayer/semana/mes/rango + mensajero
+  (`lib/jornadaRange.ts`) y descarga CSV para Excel con el mismo filtro.
 - Beneficio de los mensajeros (`lib/bonus.ts: monthBonus`, `/beneficio-mensajeros`, `actions/bonus.ts`, modelo `BonusPayment`):
   se paga por mes. Paquete = `RouteVisit` con `unscheduled` y sin `reopenedAt`. Estado según sus órdenes: CONFIRMADO (alguna
   EN_PROCESO/COMPLETADA, se paga `BONO_PAQUETE`), POR_CONFIRMAR (todas RECIBIDA: el mensajero las registra como recibidas en la

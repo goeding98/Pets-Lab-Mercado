@@ -18,8 +18,22 @@ model User {
   orders    Order[]  @relation("ProcessedBy")
   visits    RouteVisit[]
   bonusPayments BonusPayment[]
+  workEvents    WorkEvent[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Jornada del mensajero (Día a día → /jornada-mensajeros, lib/jornada.ts): cada toque de Comenzar / Tomar descanso /
+// Retomar / Terminar, con la hora del servidor
+model WorkEvent {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String // AAAA-MM-DD, hora de Colombia
+  type   String // INICIO | DESCANSO | RETOMA | FIN
+  at     DateTime @default(now())
+
+  @@index([day, userId])
 }
 
 // Pago mensual del beneficio por paquetes no agendados de un mensajero (/beneficio-mensajeros, lib/bonus.ts): lo que se

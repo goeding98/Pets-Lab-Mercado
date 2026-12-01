@@ -46,7 +46,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // Beneficio de los mensajeros: Michel, Guillermo y Comercial (lib/permissions.ts: canSeeBonos)
-  if (pathname === "/beneficio-mensajeros" || pathname.startsWith("/beneficio-mensajeros/")) {
+  if (["/beneficio-mensajeros", "/jornada-mensajeros"].some(p => pathname === p || pathname.startsWith(p + "/"))) {
     if (!token) return NextResponse.redirect(new URL("/login", req.url))
     if (!canSeeBonos(token.role, token.email)) return NextResponse.redirect(new URL(homeFor(token.role), req.url))
     return NextResponse.next()
@@ -85,5 +85,6 @@ export const config = {
     "/cartera/:path*",
     "/dia-a-dia/:path*",
     "/beneficio-mensajeros/:path*",
+    "/jornada-mensajeros/:path*",
   ],
 }

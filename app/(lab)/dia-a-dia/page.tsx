@@ -11,6 +11,9 @@ import { getManualRoutes } from "@/lib/manualRoutes"
 import { monthBonus, thisMonth } from "@/lib/bonus"
 import { ColorPicker } from "./Gate"
 import DayRoute from "./DayRoute"
+import Jornada from "./Jornada"
+import { clock, hhmm, summarize, todayEvents } from "@/lib/jornada"
+import { bogotaDay } from "@/lib/discounts"
 
 export const metadata: Metadata = { title: "Día a día" }
 export const dynamic = "force-dynamic"
@@ -32,6 +35,15 @@ export default async function DiaADiaPage() {
   )
   const color = jar.get(COLOR_COOKIE)?.value
   if (!color || !MENSAJEROS.some(m => m.nombre === color)) return <div className="px-4 py-6 md:px-8 md:py-8">{head}<ColorPicker options={colors} /></div>
+
+  // Jornada (lib/jornada.ts): la ruta solo se ve en jornada; antes, en descanso o al terminar, solo el botón
+  const sum = summarize(await todayEvents(session.user.id, bogotaDay()), true)
+  const lastBreak = sum.breaks[sum.breaks.length - 1]
+  const jornada = (
+    <Jornada state={sum.state} worked={hhmm(sum.workedMin)} rest={hhmm(sum.breakMin)}
+      since={sum.state === "DESCANSO" ? clock(lastBreak?.from ?? null) : sum.state === "TRABAJANDO" ? clock(sum.start) : null} />
+  )
+  if (sum.state !== "TRABAJANDO") return <div className="px-4 py-6 md:px-8 md:py-8"><div className="max-w-xl mx-auto">{head}</div>{jornada}</div>
 
   const [d, templates, top, [mine]] = await Promise.all([
     loadDay(session.user.id, color),
@@ -55,6 +67,7 @@ export default async function DiaADiaPage() {
 
   return (
     <div className="px-4 py-4 md:px-8 md:py-6">
+      {jornada}
       <DayRoute
         d={d}
         templates={templates.map(t => ({ id: t.id, name: t.name, area: t.area, description: t.description, isCustom: t.isCustom, clientIds: t.clients.map(c => c.id) }))}
