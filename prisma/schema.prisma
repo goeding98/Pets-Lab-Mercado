@@ -156,6 +156,11 @@ model Order {
   // Recogida pedida por la clínica en el Portal Vet (lib/pickups.ts): varias órdenes van en la misma visita
   pickupId       String?
   pickup         Pickup?       @relation(fields: [pickupId], references: [id], onDelete: SetNull)
+  // Muestra "en camino" (lib/transit.ts): la registró un mensajero en la calle y todavía no llega físicamente al
+  // laboratorio. Sale en la alerta roja hasta que Marcelo o Steffany marcan "Llegó" (arrivedAt / arrivedByName).
+  inTransit      Boolean       @default(false)
+  arrivedAt      DateTime?
+  arrivedByName  String?
   exams          OrderExam[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt

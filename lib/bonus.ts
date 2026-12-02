@@ -1,8 +1,8 @@
 // Beneficio de los mensajeros: $1.500 por cada paquete no agendado (muestras que el mensajero registró en el Día a día
 // sin pedido del Portal Vet; RouteVisit.unscheduled). Se paga por mes (/beneficio-mensajeros, BonusPayment).
 // Estado de cada paquete según sus órdenes:
-//  - CONFIRMADO: el laboratorio ya procesó alguna (EN_PROCESO o COMPLETADA) → la muestra llegó, se paga
-//  - POR_CONFIRMAR: las órdenes existen pero siguen RECIBIDA (el mensajero las registra en la calle como recibidas)
+//  - CONFIRMADO: el lab marcó que llegó ("Llegó", lib/transit.ts) o ya procesó alguna (EN_PROCESO o COMPLETADA) → se paga
+//  - POR_CONFIRMAR: las órdenes existen pero siguen en camino (RECIBIDA sin marcar la llegada)
 //  - ANULADO: se borraron todas sus órdenes → no se paga
 import { prisma } from "@/lib/db"
 import { BONO_PAQUETE } from "@/lib/routeDay"
@@ -33,7 +33,7 @@ export async function monthBonus(month: string, userId?: string): Promise<BonusR
   })
   const orders = await prisma.order.findMany({
     where: { id: { in: visits.flatMap(v => v.orderIds) } },
-    select: { id: true, orderNumber: true, patientName: true, status: true },
+    select: { id: true, orderNumber: true, patientName: true, status: true, arrivedAt: true },
   })
   const byId = new Map(orders.map(o => [o.id, o]))
   const payments = await prisma.bonusPayment.findMany({ where: { month, ...(userId ? { userId } : {}) } })
@@ -41,7 +41,7 @@ export async function monthBonus(month: string, userId?: string): Promise<BonusR
   const rows = new Map<string, BonusRow>()
   for (const v of visits) {
     const os = v.orderIds.map(id => byId.get(id)).filter((o): o is NonNullable<typeof o> => !!o)
-    const status: BonusStatus = !os.length ? "ANULADO" : os.some(o => DONE.has(o.status)) ? "CONFIRMADO" : "POR_CONFIRMAR"
+    const status: BonusStatus = !os.length ? "ANULADO" : os.some(o => o.arrivedAt || DONE.has(o.status)) ? "CONFIRMADO" : "POR_CONFIRMAR"
     let r = rows.get(v.userId)
     if (!r) {
       r = { userId: v.userId, userName: v.user.name, confirmed: 0, pending: 0, annulled: 0, amount: 0, packages: [], payment: null }

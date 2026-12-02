@@ -64,6 +64,13 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   fin, horas trabajadas (sin descansos) y estado ("No ha comenzado" hoy para los DOMICILIARIO sin marcar; "No terminó" =
   día pasado sin Terminar, cuenta hasta el último toque). Filtro hoy/ayer/semana/mes/rango + mensajero
   (`lib/jornadaRange.ts`) y descarga en Excel .xlsx (`lib/jornadaExcel.ts`, exceljs: hojas Resumen y Detalle) con el mismo filtro. Salen TODOS los días del periodo por mensajero (`jornadasCompletas`; los no trabajados en cero). Horas extra = trabajado por encima de 7 h al día (`JORNADA_MIN`, `extraMin`), con total. Recargos (`surcharges`, minuto a minuto en hora de Colombia): nocturna 7 pm–5 am (`nightMin`), dominical las 24 h del domingo (`sundayMin`), y las dos a la vez (`sundayNightMin`); resaltadas (morado/azul) en página y Excel y sumadas en el Resumen. Datos ficticios de prueba: `WorkEvent.id` empieza por "demo-".
+- Muestras en camino (`lib/transit.ts`, pedido del Dr. Marcelo): lo que registra un DOMICILIARIO (Día a día o Nueva
+  muestra) nace `Order.inTransit` (`lib/createLabOrder.ts`); también cuentan los pedidos del Portal Vet ya recogidos que
+  siguen SOLICITADA. Hasta que `arrivedAt` se llene sale una alerta roja arriba en el LIMS para el personal del lab
+  (`components/TransitAlert.tsx`, consulta `/api/transit` cada minuto; urgente a las 2 h, `URGENTE_MIN`), etiqueta "En
+  camino" en /muestras y aviso en la muestra. Solo el Dr. Marcelo y la Dra. Steffany marcan "Llegó" (`ARRIVAL_EMAILS`,
+  `actions/transit.ts: markArrived`; si estaba SOLICITADA queda RECIBIDA); "Marcar muestra recibida" también la quita, y
+  si el lab la pone EN_PROCESO deja de estar en camino. La llegada confirma el paquete en el beneficio de mensajeros.
 - Beneficio de los mensajeros (`lib/bonus.ts: monthBonus`, `/beneficio-mensajeros`, `actions/bonus.ts`, modelo `BonusPayment`):
   se paga por mes. Paquete = `RouteVisit` con `unscheduled` y sin `reopenedAt`. Estado según sus órdenes: CONFIRMADO (alguna
   EN_PROCESO/COMPLETADA, se paga `BONO_PAQUETE`), POR_CONFIRMAR (todas RECIBIDA: el mensajero las registra como recibidas en la

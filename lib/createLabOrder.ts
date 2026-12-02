@@ -50,6 +50,9 @@ export async function createLabOrder(session: Session, formData: FormData) {
       branchId,
       processedById: session.user.id,
       creditDays,
+      // Registrada por un mensajero (Día a día o "Nueva muestra"): queda "en camino" hasta que el lab marque que llegó
+      // (lib/transit.ts, alerta roja en el LIMS)
+      inTransit: session.user.role === "DOMICILIARIO",
       notes: (formData.get("notes") as string) || null,
       exams: {
         create: exams,

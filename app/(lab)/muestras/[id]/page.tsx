@@ -23,6 +23,8 @@ import PartsReport from "./PartsReport"
 import { examParts, sectionPart } from "@/lib/reportParts"
 import { A15_KEYS, a15KeyOf, isA15Excluded } from "@/lib/a15"
 import DeleteOrderButton from "./DeleteOrderButton"
+import ArrivedButton from "./ArrivedButton"
+import { canMarkArrival, isInTransit, URGENTE_MIN } from "@/lib/transit"
 import { TrackOpenSample } from "@/components/OpenSamplesBar"
 import { headers } from "next/headers"
 import { makeShareToken } from "@/lib/shareLink"
@@ -39,6 +41,7 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
       clinic: true,
       branch: true,
       processedBy: true,
+      pickup: { select: { status: true, pickedAt: true, pickedByName: true } },
       exams: {
         // Orden fijo: sin esto Postgres devuelve primero o al final el examen recién actualizado
         // y las tarjetas cambian de lugar al guardar (parece que "se borra" lo digitado).
@@ -120,8 +123,24 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
     id: r.id, nombre: r.name, marca: r.brand ?? "", lote: r.lot ?? "", vence: r.expiresAt!.toISOString().slice(0, 10),
   }))
 
+  // En camino: el mensajero la tiene y no ha llegado al lab (lib/transit.ts)
+  const camino = isInTransit(order)
+  const caminoDesde = order.inTransit ? order.createdAt : (order.pickup?.pickedAt ?? order.createdAt)
+  const caminoMin = Math.floor((Date.now() - caminoDesde.getTime()) / 60000)
+  const caminoPor = order.inTransit ? order.processedBy?.name : order.pickup?.pickedByName
+
   return (
     <div className="px-4 py-6 md:px-8 md:py-8 max-w-4xl">
+      {camino && (
+        <div className={`mb-5 flex flex-wrap items-center gap-3 px-4 py-3 text-white ${caminoMin >= URGENTE_MIN ? "bg-red-700" : "bg-red-600"}`}>
+          <p className="flex-1 font-sans text-[13px]">
+            <strong>{caminoMin >= URGENTE_MIN ? "URGENTE · " : ""}Muestra en camino</strong>
+            {caminoPor ? ` · la lleva ${caminoPor}` : ""} · desde las {formatDateTime(caminoDesde)}
+            {" "}({caminoMin < 60 ? `${caminoMin} min` : `${Math.floor(caminoMin / 60)} h ${caminoMin % 60} min`}). Aún no ha llegado al laboratorio.
+          </p>
+          {canMarkArrival(session?.user.email) && <ArrivedButton orderId={order.id} />}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between mb-6 gap-4">
         <div>

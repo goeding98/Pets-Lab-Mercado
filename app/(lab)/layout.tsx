@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth"
 import { canManageCredit, canSeeBonos, canSeeCartera, canSeeFinance } from "@/lib/permissions"
 import Sidebar from "@/components/Sidebar"
 import OpenSamplesBar from "@/components/OpenSamplesBar"
+import TransitAlert from "@/components/TransitAlert"
+import { canSeeTransit } from "@/lib/transit"
 
 export default async function LabLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession(authOptions)
@@ -24,6 +26,7 @@ export default async function LabLayout({ children }: { children: React.ReactNod
         bonos={canSeeBonos(session.user.role, session.user.email)}
       />
       <main className="flex-1 min-w-0 overflow-auto">
+        {canSeeTransit(session.user.role) && <TransitAlert />}
         <OpenSamplesBar />
         {children}
       </main>

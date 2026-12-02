@@ -40,7 +40,12 @@ export async function updateOrderStatus(orderId: string, status: string) {
   const session = await getServerSession(authOptions)
   if (!session || !can(session.user.role, "resultados.editar")) throw new Error("No autorizado")
 
-  const order = await prisma.order.update({ where: { id: orderId }, data: { status }, select: { pickup: { select: { id: true, status: true } } } })
+  // Recibirla en el lab también la saca de "en camino" (lib/transit.ts)
+  const order = await prisma.order.update({
+    where: { id: orderId },
+    data: { status, ...(status === "RECIBIDA" ? { arrivedAt: new Date(), arrivedByName: session.user.name ?? "Laboratorio" } : {}) },
+    select: { pickup: { select: { id: true, status: true } } },
+  })
   // Recibir la muestra de una recogida que nadie marcó como "Recogida" cuenta como recogida en este momento
   // (lib/pickups.ts: si ya pasó la garantía, aplica el 50 %)
   if (status === "RECIBIDA" && order.pickup?.status === "PENDIENTE") await markPickedUp(order.pickup.id, session.user.name ?? "Laboratorio")
