@@ -34,6 +34,7 @@ Font.registerHyphenationCallback(word => [word])
 
 const SIGNATURE = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "firma-marcelo-valencia.png")).toString("base64")}`
 const SIGNATURE_ANDERSON = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "firma-anderson-angulo.png")).toString("base64")}`
+const SIGNATURE_STEFFANY = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "firma-steffany-neiva.png")).toString("base64")}`
 
 // Logo de Pets & Lab en verde salvia: va como "aliado" en el encabezado de los reportes con la marca de la clínica
 const LAB_LOGO_SALVIA = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "logos", "pets-lab-salvia.png")).toString("base64")}`
@@ -131,6 +132,7 @@ const makeStyles = (C: Palette, branded: boolean) => StyleSheet.create({
   signImage: { width: 110, height: 92, objectFit: "contain", marginBottom: -6 },
   signBlock2: { marginTop: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   signImageWide: { width: 140, height: 44, objectFit: "contain", marginBottom: 2 },
+  signImageSteffany: { width: 160, height: 30, objectFit: "contain", marginBottom: 3 },
   signLine: { width: 160, borderBottomWidth: 0.5, borderBottomColor: C.ink2 },
   signName: { fontSize: 9, color: C.ink, fontFamily: "Helvetica-Bold", marginTop: 3, marginBottom: 2 },
   signRole: { fontSize: 6.5, color: C.salvia700, letterSpacing: 1.5, textTransform: "uppercase", fontFamily: "Helvetica-Bold" },
@@ -178,7 +180,17 @@ export type OrderData = {
     macroPhotos?: Record<string, string> // data URI de la foto de la muestra del Coprológico, por role (COPRO_MACRO, COPRO_MACRO_2…)
     attachedPdf?: boolean // el resultado es un PDF subido (va en las páginas siguientes)
     extraPdf?: boolean // tiene resultados capturados y además un PDF subido (va en las páginas siguientes)
+    completedAt?: Date | null // define qué segunda firma lleva el reporte (SEGUNDA_FIRMA)
   }[]
+}
+
+// Segunda firma del reporte (debajo de la del director). Va por fecha para no cambiar la firma de reportes ya emitidos:
+// lo completado antes del 2/12/2026 lo firmó Anderson Angulo; desde ese día, la MVZ Steffany Neiva Barrera.
+const CAMBIO_FIRMA = new Date("2026-12-02T00:00:00-05:00")
+function segundaFirma(order: Pick<OrderData, "createdAt" | "exams">) {
+  const done = order.exams.map(e => e.completedAt?.getTime() ?? 0)
+  const at = Math.max(order.createdAt.getTime(), ...done)
+  return at < CAMBIO_FIRMA.getTime() ? "ANDERSON" : "STEFFANY"
 }
 
 // ── Coprológico (resultado estructurado, ver lib/coprologico.ts) ───────────────────────────────
@@ -765,18 +777,32 @@ export function PdfReport({ order, brand }: { order: OrderData; brand?: PdfBrand
               <View style={styles.signLine} />
             </View>
           </View>
-          <View style={styles.signBlock2}>
-            <View style={styles.signText}>
-              <Text style={styles.signName}>Anderson Yemin Angulo Valencia</Text>
-              <Text style={styles.signDetail}>Microbiólogo</Text>
-              <Text style={styles.signDetail}>Universidad Santiago de Cali</Text>
+          {segundaFirma(order) === "ANDERSON" ? (
+            <View style={styles.signBlock2}>
+              <View style={styles.signText}>
+                <Text style={styles.signName}>Anderson Yemin Angulo Valencia</Text>
+                <Text style={styles.signDetail}>Microbiólogo</Text>
+                <Text style={styles.signDetail}>Universidad Santiago de Cali</Text>
+              </View>
+              <View style={styles.signSignature}>
+                {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                <Image src={SIGNATURE_ANDERSON} style={styles.signImageWide} />
+                <View style={styles.signLine} />
+              </View>
             </View>
-            <View style={styles.signSignature}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image src={SIGNATURE_ANDERSON} style={styles.signImageWide} />
-              <View style={styles.signLine} />
+          ) : (
+            <View style={styles.signBlock2}>
+              <View style={styles.signText}>
+                <Text style={styles.signName}>Steffany Neiva Barrera</Text>
+                <Text style={styles.signDetail}>M.V.Z - Médica Veterinaria Zootecnista</Text>
+              </View>
+              <View style={styles.signSignature}>
+                {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                <Image src={SIGNATURE_STEFFANY} style={styles.signImageSteffany} />
+                <View style={styles.signLine} />
+              </View>
             </View>
-          </View>
+          )}
           </View>
         </View>
 

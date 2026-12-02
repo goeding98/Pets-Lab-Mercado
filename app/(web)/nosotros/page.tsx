@@ -16,7 +16,7 @@ const VALUES = [
 
 const TEAM: { name: string; role: string; title: string; photo?: string }[] = [
   { name: "Dr. Marcelo Valencia", role: "Director del Laboratorio", title: "Médico Veterinario · Esp. Laboratorio Clínico", photo: "/team/marcelo-valencia.jpg" },
-  { name: "Anderson Valencia", role: "Analista del Laboratorio", title: "Microbiólogo", photo: "/team/anderson-valencia.jpg" },
+  { name: "Dra. Steffany Neiva Barrera", role: "Analista del Laboratorio", title: "Médica Veterinaria Zootecnista" },
   { name: "Germán Tapia", role: "Líder Comercial", title: "", photo: "/team/german-tapia.jpg" },
   { name: "Juan Carlos Vélez", role: "Líder de Mensajería", title: "", photo: "/team/juan-carlos-velez.jpg" },
 ]
@@ -85,7 +85,10 @@ export default function NosotrosPage() {
                 {m.photo ? (
                   <Image src={m.photo} alt={m.name} fill className="object-cover object-top" />
                 ) : (
-                  <span className="absolute top-4 left-4 font-mono text-[9px] tracking-[0.22em] text-salvia-700">FOTO</span>
+                  // Sin foto todavía: sus iniciales
+                  <span className="absolute inset-0 flex items-center justify-center font-serif text-[64px] font-medium tracking-[-0.03em] text-salvia-700/70">
+                    {m.name.replace(/^(Dra?\.|MVZ)\s+/, "").split(" ").slice(0, 2).map(w => w[0]).join("")}
+                  </span>
                 )}
               </div>
               <p className="font-serif text-[17px] font-medium tracking-[-0.01em]">{m.name}</p>

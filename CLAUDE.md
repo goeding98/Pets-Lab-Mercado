@@ -296,7 +296,10 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   Salen en el PDF debajo de los resultados, también para exámenes resueltos con PDF subido.
   El PDF cierra siempre con la firma del Director de Laboratorio (Dr. Marcelo Valencia Vargas,
   imagen `public/firma-marcelo-valencia.png`, en `components/PdfReport.tsx`), no la de quien procesó; debajo
-  va siempre la del microbiólogo Anderson Yemin Angulo Valencia (`public/firma-anderson-angulo.png`).
+  va una segunda firma según la fecha (`segundaFirma`, `CAMBIO_FIRMA` = 2/12/2026, la más reciente entre el registro y
+  el `completedAt` de sus exámenes): antes, el microbiólogo Anderson Yemin Angulo Valencia
+  (`public/firma-anderson-angulo.png`, ya no trabaja: usuario INACTIVO); desde esa fecha, la MVZ Steffany Neiva Barrera
+  (`public/firma-steffany-neiva.png`). Así los reportes ya emitidos no cambian de firma al volver a abrirse.
   El PDF usa Helvetica: no admite caracteres como "▲", "⁶", "₂", "≥" — usar ASCII/Latin-1 en
   nombres, unidades y rangos.
 - Caja (`app/(lab)/caja/`, `actions/billing.ts`, `lib/billing.ts`): cada `OrderExam` tiene
