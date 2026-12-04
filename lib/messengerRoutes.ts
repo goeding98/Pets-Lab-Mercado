@@ -10,11 +10,12 @@ export const SUPUESTOS = { FACTOR_CALLE: 1.4, KMH: 22, MIN_PARADA: 6, MAX_KM_LAB
 export const JORNADA = { INICIO: 8 * 60, FIN: 17 * 60, ALMUERZO: 60, ALMUERZO_DESDE: 11 * 60 + 45, ENTREGA_LAB: 15, PAUSA: 20, MAX_VUELTAS: 4 }
 
 // Cada mensajero se identifica por un color (mapa, lista y PDF de instrucciones): Mensajero Rojo, Mensajero Azul…
+// El orden importa (plan automático y rutas por posición); se guarda el nombre, no la posición. Hoy son 3: Rojo, Azul y Verde.
 export const MENSAJEROS = [
   { nombre: "Rojo", color: "#dc2626" },
   { nombre: "Azul", color: "#1d4ed8" },
-  { nombre: "Morado", color: "#7c3aed" },
   { nombre: "Verde", color: "#0f766e" },
+  { nombre: "Morado", color: "#7c3aed" },
 ]
 // Beneficio (pesos) por paquete de muestras no agendado
 export const BONO_PAQUETE = 1500

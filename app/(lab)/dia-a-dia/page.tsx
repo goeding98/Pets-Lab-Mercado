@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth"
 import { can } from "@/lib/permissions"
 import { prisma } from "@/lib/db"
 import { MENSAJEROS } from "@/lib/messengerRoutes"
-import { BONO_PAQUETE, COLOR_COOKIE, loadDay } from "@/lib/routeDay"
+import { BONO_PAQUETE, COLOR_COOKIE, loadDay, PLAN_MENSAJEROS } from "@/lib/routeDay"
 import { getManualRoutes } from "@/lib/manualRoutes"
 import { monthBonus, thisMonth } from "@/lib/bonus"
 import { ColorPicker } from "./Gate"
@@ -26,7 +26,7 @@ export default async function DiaADiaPage() {
   const jar = cookies()
   // Rojo y Azul, más los colores que tengan ruta en el mapa armado a mano ("Armar mapa")
   const manual = await getManualRoutes()
-  const colors = MENSAJEROS.filter((m, i) => i < 2 || manual?.rutas.some(r => r.color === m.nombre && r.stops.length))
+  const colors = MENSAJEROS.filter((m, i) => i < PLAN_MENSAJEROS || manual?.rutas.some(r => r.color === m.nombre && r.stops.length))
   const head = (
     <div className="mb-5">
       <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase">Mensajeros</p>

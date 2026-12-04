@@ -8,7 +8,7 @@ import { getManualRoutes, planFor } from "@/lib/manualRoutes"
 import { bogotaDay } from "@/lib/discounts"
 
 export const COLOR_COOKIE = "diaadia_color"
-export const PLAN_MENSAJEROS = 2, PLAN_UMBRAL = 6
+export const PLAN_MENSAJEROS = 3, PLAN_UMBRAL = 6
 export const BONO_PAQUETE = 1500
 
 export type PickupInfo = {

@@ -24,6 +24,6 @@ export function manualOrdenes(manual: ManualRoutes, points: SedePunto[]): SedePu
 }
 
 // El plan que se usa: el armado a mano si existe; si no, el automático
-export function planFor(lab: { lat: number; lng: number }, points: SedePunto[], manual: ManualRoutes | null, n = 2, umbral = 6) {
+export function planFor(lab: { lat: number; lng: number }, points: SedePunto[], manual: ManualRoutes | null, n = 3, umbral = 6) {
   return manual ? planManual(lab, points, manualOrdenes(manual, points)) : calcular(lab, points.filter(p => p.m > 0), n, umbral)
 }

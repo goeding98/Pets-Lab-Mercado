@@ -39,7 +39,7 @@ export default function MessengerMap({ lab, points, manual = null }: {
   manual?: { color: string; stops: string[] }[] | null // mapa armado a mano ("Armar mapa"): reemplaza el automático
 }) {
   const box = useRef<HTMLDivElement>(null)
-  const [n, setN] = useState(2)
+  const [n, setN] = useState(3)
   const [umbral, setUmbral] = useState(6)
   const [conPP, setConPP] = useState(true)
   const [error, setError] = useState("")
