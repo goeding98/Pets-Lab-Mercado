@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react"
 import type { ExamTemplate, Clinic } from "@prisma/client"
 import { PAYMENT_METHODS, formatCOP } from "@/lib/payment"
-import { QUINCENAL, termLabel } from "@/lib/creditTerms"
+import { isCorte, termLabel } from "@/lib/creditTerms"
 
 // Formulario de ingreso de una muestra/orden. Lo usan el staff (/muestras/nueva) y las clínicas
 // desde el Portal Vet (/portal-vet/nueva), para que ambos pidan exactamente los mismos datos.
@@ -67,7 +67,7 @@ export default function OrderForm({
   const branchOptions = clinics ? clinics.find(c => c.id === clinicId)?.branches ?? [] : ownBranches ?? []
   const creditLine = creditLines.find(l => l.clinicId === clinicId)
   // En mora (congelado) no hay crédito nuevo; con línea quincenal, lo no pagado queda a crédito solo
-  const autoCredit = !!creditLine && creditLine.termDays === QUINCENAL && !creditLine.inMora
+  const autoCredit = !!creditLine && isCorte(creditLine.termDays) && !creditLine.inMora
   const mode = payMode === "credit" && (!creditLine || creditLine.inMora) ? "" : payMode === "" && autoCredit ? "credit" : payMode
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {

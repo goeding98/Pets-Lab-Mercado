@@ -145,7 +145,7 @@ Siigo la envía a la DIAN.`)) return
                           <button type="button" onClick={() => undo(o.id, o.invoiceNumber!)} disabled={pending} className="text-[10px] text-red-700 hover:underline">Deshacer</button>
                         </span>
                       ) : o.corte ? (
-                        <span className="text-azul-800 text-[11px]">Crédito quincenal<span className="block text-[10px] text-ink-2">se factura sola el {o.corte.split("-").reverse().join("/")}</span></span>
+                        <span className="text-azul-800 text-[11px]">Crédito {o.corteSemanal ? "semanal" : "quincenal"}<span className="block text-[10px] text-ink-2">se factura sola el {o.corte.split("-").reverse().join("/")}</span></span>
                       ) : <span className="text-amber-700 text-[11px]">Por facturar</span>}
                     </td>
                   </tr>

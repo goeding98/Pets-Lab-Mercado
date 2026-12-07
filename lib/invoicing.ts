@@ -1,6 +1,6 @@
 import { prisma } from "./db"
 import { computeNetPrice } from "./billing"
-import { QUINCENAL, invoiceDayOfCorte } from "./credit"
+import { SEMANAL, isCorte, invoiceDayOfCorte } from "./credit"
 
 // Facturación (/facturacion): órdenes a facturar, agrupadas por cliente, sin Pets & Pets (Clinic.noCharge,
 // nunca se le cobra). Valor = precio neto de Caja (lista – descuento). Solo órdenes con algo que cobrar.
@@ -14,7 +14,8 @@ export type InvoiceOrder = {
   branch: string | null; lines: InvoiceLine[]; total: number; paid: number; balance: number
   cash: number; transfer: number // cómo se pagó (Caja / módulo de pago); balance = por cobrar
   completed: boolean; invoiceNumber: string | null; invoicedAt: string | null; invoicedByName: string | null
-  corte: string | null // crédito quincenal: día en que sale sola su factura del corte (lib/credit.ts)
+  corte: string | null // crédito por corte (quincenal o semanal): día en que sale sola su factura del corte (lib/credit.ts)
+  corteSemanal: boolean
 }
 export type InvoiceClient = {
   key: string; name: string; nit: string | null; phone: string | null; email: string | null; billingEmail: string | null; address: string | null
@@ -82,7 +83,8 @@ export async function getInvoicing(f: InvoiceFilter) {
       lines, total, paid, balance: Math.max(total - paid, 0), cash: paid - transfer, transfer,
       completed: o.exams.every(e => e.status === "COMPLETADO"),
       invoiceNumber: o.invoiceNumber, invoicedAt: o.invoicedAt ? dayKey(o.invoicedAt) : null, invoicedByName: o.invoicedByName,
-      corte: o.creditDays === QUINCENAL ? invoiceDayOfCorte(o.createdAt) : null,
+      corte: isCorte(o.creditDays) ? invoiceDayOfCorte(o.createdAt, o.creditDays!) : null,
+      corteSemanal: o.creditDays === SEMANAL,
     })
     c.total += total; c.paid += paid; c.balance += Math.max(total - paid, 0)
   }

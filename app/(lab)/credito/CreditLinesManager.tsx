@@ -77,7 +77,7 @@ export default function CreditLinesManager({ clinics, rows }: { clinics: { id: s
           <label className="block">
             <span className="block font-mono text-[8px] tracking-[0.18em] uppercase text-ink-2 mb-1">Plazo</span>
             <select value={termDays} onChange={e => setTermDays(Number(e.target.value))} className={`${input} w-full`}>
-              {TERMS.map(t => <option key={t} value={t}>{t === 0 ? "Quincenal (corte 15 y fin de mes)" : `${t} días por factura`}</option>)}
+              {TERMS.map(t => <option key={t} value={t}>{t === 0 ? "Quincenal (corte 15 y fin de mes)" : t === 7 ? "Semanal (paga cada lunes)" : `${t} días por factura`}</option>)}
             </select>
           </label>
           <label className="block">
@@ -95,6 +95,12 @@ export default function CreditLinesManager({ clinics, rows }: { clinics: { id: s
           <p className="font-sans text-[12px] text-ink-2 mt-2">
             Quincenal: todo lo del 1 al 15 se paga el 16, y lo del 16 a fin de mes se paga el 1. Las órdenes del cliente quedan a
             crédito solas. Si no paga ese día, al siguiente se congela: sin crédito nuevo y resultados a crédito retenidos.
+          </p>
+        )}
+        {termDays === 7 && (
+          <p className="font-sans text-[12px] text-ink-2 mt-2">
+            Semanal: todo lo de lunes a domingo se factura junto el domingo y se paga el lunes siguiente. Las órdenes del cliente
+            quedan a crédito solas. Si no paga el lunes, el martes se congela: sin crédito nuevo y resultados a crédito retenidos.
           </p>
         )}
         {existing && (

@@ -376,6 +376,9 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   Facturación quincenal: `runAutoInvoicing` NO factura a diario las órdenes `creditDays = 0`; emite UNA factura por
   cliente y corte la noche del último día del corte (15 o fin de mes, `invoiceDayOfCorte`), con vencimiento el día de pago.
   En `/facturacion` salen como "se factura sola el …" y no vienen marcadas (se pueden facturar a mano si hace falta).
+  Plazo SEMANAL (`termDays`/`creditDays` = 7; IYAPI desde 7/12/2026, cupo $1.000.000): funciona igual que el quincenal
+  (`isCorte`, `corteDue`) pero por semana: lo de lunes a domingo vence el lunes siguiente (`semanaDue`), se factura junto
+  la noche del domingo y en mora desde el martes.
   Las acciones nuevas devuelven `{ error }` (Next oculta el texto de los errores lanzados en producción).
 - Dashboard financiero (`app/(lab)/finanzas/`, `lib/finance.ts`, CSV en `/finanzas/csv`): solo Michel y Guillermo
   (`lib/permissions.ts: FINANCE_EMAILS` + `canSeeFinance`, revisado en middleware, menú y página; Marcelo es ADMIN

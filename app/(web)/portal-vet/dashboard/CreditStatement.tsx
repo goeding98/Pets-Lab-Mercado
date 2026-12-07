@@ -1,5 +1,5 @@
 import { formatCOP } from "@/lib/payment"
-import { QUINCENAL, addDays, dayKey, daysBetween, todayKey, type ClinicCredit } from "@/lib/credit"
+import { QUINCENAL, SEMANAL, isCorte, addDays, dayKey, daysBetween, todayKey, type ClinicCredit } from "@/lib/credit"
 
 const fmtDay = (d: string) => d.split("-").reverse().join("/")
 
@@ -22,7 +22,9 @@ export default function CreditStatement({ credit }: { credit: ClinicCredit }) {
           <span className="font-sans text-[12px] text-ink-2">
             {line.termDays === QUINCENAL
               ? "Pago quincenal: lo del 1 al 15 se factura junto y se paga el 16; lo del 16 a fin de mes, el 1"
-              : `Plazo de pago: ${line.termDays} días desde cada factura`}
+              : line.termDays === SEMANAL
+                ? "Pago semanal: lo de lunes a domingo se factura junto y se paga el lunes siguiente"
+                : `Plazo de pago: ${line.termDays} días desde cada factura`}
           </span>
         )}
       </header>
@@ -69,7 +71,7 @@ export default function CreditStatement({ credit }: { credit: ClinicCredit }) {
                     <td className="px-5 py-2 font-sans text-[13px]">{o.patientName}</td>
                     <td className="px-5 py-2 font-sans text-[12px] text-ink-2">
                       {o.invoiceNumber && !o.invoiceNumber.startsWith("EMITIENDO") ? `${o.invoiceNumber} · ${fmtDay(o.invoiceDay)}`
-                        : o.creditDays === QUINCENAL ? `Factura del corte (${fmtDay(addDays(o.due, -1))})` : "Por facturar"}
+                        : isCorte(o.creditDays) ? `Factura del corte (${fmtDay(addDays(o.due, -1))})` : "Por facturar"}
                     </td>
                     <td className="px-5 py-2 font-sans text-[13px]">{fmtDay(o.due)}</td>
                     <td className="px-5 py-2 font-sans text-[13px] font-medium">{formatCOP(o.balance)}</td>

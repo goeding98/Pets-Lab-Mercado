@@ -2,7 +2,7 @@ import { randomBytes } from "crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "./db"
 import { computeNetPrice } from "./billing"
-import { QUINCENAL, addDays, daysBetween, dueDateOf, invoiceDayOfCorte, todayKey } from "./credit"
+import { isCorte, addDays, daysBetween, dueDateOf, invoiceDayOfCorte, todayKey } from "./credit"
 import { SiigoError, createSiigoInvoice, getSiigoSettings, missingForSiigo, siigoReady, type SiigoClient, type SiigoSettings } from "./siigo"
 
 // Emisión de facturas en Siigo: la usan el botón de Facturación (actions/siigo.ts) y la facturación
@@ -65,7 +65,7 @@ export async function invoiceOrders(settings: SiigoSettings, orderIds: string[],
     const who = orders[0].clinic?.name ?? (orders.map(o => o.ownerName).filter(Boolean).join(", ") || "particular")
     // Órdenes a crédito: lo por cobrar vence a su plazo (15 o 30 días; quincenal = días de hoy a su fecha de corte)
     const creditDays = orders.filter(o => o.creditDays != null)
-      .map(o => o.creditDays === QUINCENAL ? Math.max(daysBetween(todayKey(), dueDateOf(o)!), 0) : o.creditDays!)
+      .map(o => isCorte(o.creditDays) ? Math.max(daysBetween(todayKey(), dueDateOf(o)!), 0) : o.creditDays!)
     const inv = await createSiigoInvoice(
       settings,
       consumidorFinal ? null : client,
@@ -122,8 +122,9 @@ export async function runAutoInvoicing(opts: { includeToday: boolean; timeBudget
     if (o.exams.reduce((n, e) => n + netOf(e), 0) <= 0) continue
     // Crédito quincenal: no se factura a diario. UNA factura por corte con todo lo de la quincena, que sale la noche
     // del último día del corte (15 o fin de mes) para que el cliente la tenga el día de pago (16 o 1)
-    if (o.creditDays === QUINCENAL) {
-      const close = invoiceDayOfCorte(o.createdAt)
+    // Semanal: igual, una factura por semana que sale el domingo en la noche (pago el lunes)
+    if (isCorte(o.creditDays)) {
+      const close = invoiceDayOfCorte(o.createdAt, o.creditDays!)
       if (close > lastDay) continue
       const k = `${o.clinicId}|${close}`
       groups.set(k, [...(groups.get(k) ?? []), o])

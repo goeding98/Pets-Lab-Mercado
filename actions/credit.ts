@@ -28,7 +28,7 @@ async function saveCreditLineCore(clinicId: string, limit: number, termDays: num
   const session = await getServerSession(authOptions)
   if (!canManageCredit(session?.user.role, session?.user.email)) throw new Error("No autorizado")
   if (!CREDIT_LIMITS.includes(limit)) throw new Error("El cupo debe ser de $500.000 a 10 millones, en saltos de $500.000.")
-  if (!(CREDIT_TERMS as readonly number[]).includes(termDays)) throw new Error("El plazo debe ser quincenal, 15 o 30 días.")
+  if (!(CREDIT_TERMS as readonly number[]).includes(termDays)) throw new Error("El plazo debe ser semanal, quincenal, 15 o 30 días.")
   const clinic = await prisma.clinic.findUnique({ where: { id: clinicId }, select: { noCharge: true } })
   if (!clinic) throw new Error("Cliente no encontrado.")
   if (clinic.noCharge) throw new Error("Pets & Pets es cliente sin cobro: no necesita línea de crédito.")

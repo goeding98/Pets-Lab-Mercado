@@ -21,8 +21,8 @@ export function daysBetween(from: string, to: string) {
 // Plazo 0 = QUINCENAL (corte quincenal, no por factura): lo pedido del 1 al 15 se paga el 16; lo del 16 a fin de mes, el
 // 1 del mes siguiente. Si no paga ese día, al siguiente queda en mora (congelado: sin crédito nuevo y resultados a
 // crédito retenidos). Con línea quincenal activa las órdenes quedan a crédito solas (lib/createLabOrder.ts, Portal Vet).
-import { QUINCENAL } from "./creditTerms"
-export { QUINCENAL, CREDIT_TERMS, CREDIT_LIMITS, termLabel } from "./creditTerms"
+import { QUINCENAL, SEMANAL, isCorte } from "./creditTerms"
+export { QUINCENAL, SEMANAL, isCorte, CREDIT_TERMS, CREDIT_LIMITS, termLabel } from "./creditTerms"
 // Piloto Manzanares: lo registrado hasta el 30/11/2026 va en la misma bolsa que lo del 1 al 15/12: se paga el 16/12/2026
 const QUINCENAL_INICIO = { hasta: "2026-11-30", vence: "2026-12-16" }
 
@@ -33,8 +33,16 @@ export function quincenaDue(day: string) {
   return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`
 }
 
-// Crédito quincenal: día en que se emite la factura de su corte = el día antes del pago (15 o último del mes)
-export const invoiceDayOfCorte = (createdAt: Date) => addDays(quincenaDue(dayKey(createdAt)), -1)
+// Plazo 7 = SEMANAL: lo de lunes a domingo se paga el lunes siguiente (un pedido del lunes vence el otro lunes)
+export function semanaDue(day: string) {
+  const dow = new Date(`${day}T12:00:00Z`).getUTCDay() // 0 = domingo
+  return addDays(day, dow === 0 ? 1 : 8 - dow)
+}
+// Vencimiento de un plazo por corte (quincenal o semanal) para lo pedido ese día
+export const corteDue = (term: number, day: string) => (term === SEMANAL ? semanaDue(day) : quincenaDue(day))
+
+// Crédito por corte: día en que se emite la factura de su corte = el día antes del pago (domingo; 15 o último del mes)
+export const invoiceDayOfCorte = (createdAt: Date, term: number = QUINCENAL) => addDays(corteDue(term, dayKey(createdAt)), -1)
 
 type DueInput = { creditDays: number | null; invoicedAt: Date | null; invoiceNumber: string | null; createdAt: Date }
 // Fecha de la factura (si ya se emitió) o del registro + plazo
@@ -44,16 +52,16 @@ export function invoiceDay(o: DueInput) {
 }
 export function dueDateOf(o: DueInput) {
   if (o.creditDays == null) return null
-  if (o.creditDays === QUINCENAL) return quincenaDue(dayKey(o.createdAt))
+  if (isCorte(o.creditDays)) return corteDue(o.creditDays, dayKey(o.createdAt))
   return addDays(invoiceDay(o), o.creditDays)
 }
 
-// Con línea QUINCENAL activa y sin mora, toda orden nueva del cliente queda a crédito sola. Devuelve el plazo o null.
+// Con línea por corte (QUINCENAL o SEMANAL) activa y sin mora, toda orden nueva del cliente queda a crédito sola. Devuelve el plazo o null.
 export async function autoCreditDays(clinicId: string | null): Promise<number | null> {
   if (!clinicId) return null
   const line = await prisma.creditLine.findUnique({ where: { clinicId } })
-  if (!line?.active || line.termDays !== QUINCENAL) return null
-  return (await getClinicCredit(clinicId)).inMora ? null : QUINCENAL
+  if (!line?.active || !isCorte(line.termDays)) return null
+  return (await getClinicCredit(clinicId)).inMora ? null : line.termDays
 }
 
 export type CreditOrder = {
