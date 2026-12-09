@@ -1,5 +1,6 @@
 import { formatCOP } from "@/lib/payment"
 import { QUINCENAL, SEMANAL, isCorte, addDays, dayKey, daysBetween, todayKey, type ClinicCredit } from "@/lib/credit"
+import { PAGO } from "@/lib/paymentInfo"
 
 const fmtDay = (d: string) => d.split("-").reverse().join("/")
 
@@ -49,6 +50,12 @@ export default function CreditStatement({ credit }: { credit: ClinicCredit }) {
           Próximo vencimiento: <strong>{fmtDay(credit.nextDue)}</strong>
         </p>
       ) : null}
+
+      {credit.used > 0 && (
+        <p className="mx-5 mb-4 font-sans text-[13px] text-ink bg-white border border-black/10 px-3 py-2">
+          <strong>Cómo pagar:</strong> consigna o transfiere a <strong>{PAGO.banco}</strong>, {PAGO.tipo} N.º <strong className="font-mono">{PAGO.numero}</strong>.
+        </p>
+      )}
 
       {credit.orders.length > 0 && (
         <div className="border-t border-black/[0.06] overflow-x-auto">

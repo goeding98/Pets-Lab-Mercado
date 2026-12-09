@@ -2,6 +2,7 @@ import { randomBytes } from "crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "./db"
 import { computeNetPrice } from "./billing"
+import { pagoTexto } from "./paymentInfo"
 import { isCorte, addDays, daysBetween, dueDateOf, invoiceDayOfCorte, todayKey } from "./credit"
 import { SiigoError, createSiigoInvoice, getSiigoSettings, missingForSiigo, siigoReady, type SiigoClient, type SiigoSettings } from "./siigo"
 
@@ -71,7 +72,8 @@ export async function invoiceOrders(settings: SiigoSettings, orderIds: string[],
       consumidorFinal ? null : client,
       lines,
       split,
-      `Pets & Lab · Órdenes ${orders.map(o => o.orderNumber).join(", ")}${consumidorFinal ? ` · Cliente: ${who}` : ""}${creditDays.length ? ` · Crédito ${Math.max(...creditDays)} días` : ""}`,
+      // Con saldo por cobrar: la fecha de pago y la cuenta (lib/paymentInfo.ts), que llegan al cliente en el correo de Siigo
+      `Pets & Lab · Órdenes ${orders.map(o => o.orderNumber).join(", ")}${consumidorFinal ? ` · Cliente: ${who}` : ""}${creditDays.length ? ` · Crédito: pagar a más tardar el ${addDays(todayKey(), Math.max(...creditDays)).split("-").reverse().join("/")}` : ""}${split.credit > 0 ? ` · Pagar en ${pagoTexto()}` : ""}`,
       creditDays.length ? Math.max(...creditDays) : undefined,
     )
     await prisma.order.updateMany({
