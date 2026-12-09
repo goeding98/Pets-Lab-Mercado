@@ -53,7 +53,8 @@ export default function CreditStatement({ credit }: { credit: ClinicCredit }) {
 
       {credit.used > 0 && (
         <p className="mx-5 mb-4 font-sans text-[13px] text-ink bg-white border border-black/10 px-3 py-2">
-          <strong>Cómo pagar:</strong> consigna o transfiere a <strong>{PAGO.banco}</strong>, {PAGO.tipo} N.º <strong className="font-mono">{PAGO.numero}</strong>.
+          <strong>Cómo pagar:</strong> consigna o transfiere a <strong>{PAGO.banco}</strong>, {PAGO.tipo} N.º <strong className="font-mono">{PAGO.numero}</strong>,
+          a nombre de {PAGO.titular}, NIT {PAGO.nit}. Envía el comprobante a {PAGO.comprobante}: al registrarlo se libera tu cupo.
         </p>
       )}
 
