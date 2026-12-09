@@ -9,7 +9,8 @@ import BranchManager from "@/components/BranchManager"
 import PortalAccess from "./PortalAccess"
 import ClinicLogoPicker from "@/components/ClinicLogoPicker"
 import PlatformToggle from "./PlatformToggle"
-import { can } from "@/lib/permissions"
+import { can, canManageCredit, canSeeCartera } from "@/lib/permissions"
+import CreditSummary from "./CreditSummary"
 import { isInternalPortalEmail } from "@/lib/portalAccount"
 
 export const metadata: Metadata = { title: "Editar clínica" }
@@ -37,7 +38,19 @@ export default async function EditarClinicaPage({ params }: { params: { id: stri
           </Link>
         </div>
         <h1 className="font-serif text-[28px] font-medium tracking-[-0.02em] mt-1">{clinic.name}</h1>
+        {(clinic.nit || clinic.contactName || clinic.phone) && (
+          <p className="font-sans text-xs text-ink-2 mt-1">{[clinic.nit && `NIT ${clinic.nit}`, clinic.contactName, clinic.phone].filter(Boolean).join(" · ")}</p>
+        )}
       </div>
+
+      {!clinic.noCharge && (
+        <section className="mb-8">
+          <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase mb-2">Crédito</p>
+          <CreditSummary clinicId={clinic.id}
+            canCartera={canSeeCartera(session?.user.role, session?.user.email)}
+            canManage={canManageCredit(session?.user.role, session?.user.email)} />
+        </section>
+      )}
 
       <section className="mb-8">
         <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase mb-2">Acceso al Portal Vet</p>
