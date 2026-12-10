@@ -46,7 +46,7 @@ export default async function EditarClinicaPage({ params }: { params: { id: stri
       {!clinic.noCharge && (
         <section className="mb-8">
           <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase mb-2">Crédito</p>
-          <CreditSummary clinicId={clinic.id}
+          <CreditSummary clinicId={clinic.id} clinicName={clinic.name}
             canCartera={canSeeCartera(session?.user.role, session?.user.email)}
             canManage={canManageCredit(session?.user.role, session?.user.email)} />
         </section>

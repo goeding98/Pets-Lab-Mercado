@@ -3,12 +3,14 @@ import { prisma } from "@/lib/db"
 import { corteDue, daysBetween, dueDateOf, getClinicCredit, isCorte, QUINCENAL, SEMANAL, termLabel, todayKey } from "@/lib/credit"
 import { formatCOP, orderPayment } from "@/lib/payment"
 import { formatDateTime } from "@/lib/dates"
+import { clinicDebt } from "@/lib/payWindow"
+import DebtBanner from "@/components/DebtBanner"
 
 const fmtDay = (d: string) => d.split("-").reverse().join("/")
 
 // Crédito en la ficha del cliente (/clientes/[id]): si tiene línea, cómo va (debe, vencido, próximo pago, último abono)
 // y si está congelado. Registrar pagos y abrir/cambiar la línea sigue en /cartera y /credito.
-export default async function CreditSummary({ clinicId, canCartera, canManage }: { clinicId: string; canCartera: boolean; canManage: boolean }) {
+export default async function CreditSummary({ clinicId, clinicName, canCartera, canManage }: { clinicId: string; clinicName: string; canCartera: boolean; canManage: boolean }) {
   const [credit, lastPay, recent] = await Promise.all([
     getClinicCredit(clinicId),
     prisma.creditPayment.findFirst({ where: { clinicId }, orderBy: { createdAt: "desc" }, select: { amount: true, date: true } }),
@@ -26,10 +28,14 @@ export default async function CreditSummary({ clinicId, canCartera, canManage }:
   const today = todayKey()
 
   if (!line?.active) {
+    // Contado con ventana de 1 día: lo liberado sin pago que aún debe (lib/payWindow.ts)
+    const debt = await clinicDebt(clinicId)
     return (
       <div className="border border-black/10 bg-white px-5 py-4">
+        {debt ? <div className="mb-3"><DebtBanner debt={debt} clinicName={clinicName} /></div> : null}
         <p className="font-sans text-sm">
           <strong>Sin crédito.</strong> Paga de contado{line ? " (tuvo una línea que se cerró)" : ""}.
+          {!debt && " No debe muestras liberadas sin pago."}
           {credit.used > 0 && <> Aún debe {formatCOP(credit.used)} de órdenes que quedaron a crédito.</>}
         </p>
         {canManage && <Link href="/credito" className="inline-block mt-2 font-mono text-[9px] tracking-[0.15em] uppercase text-salvia-700 hover:underline">Abrir línea de crédito →</Link>}

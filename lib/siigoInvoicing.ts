@@ -67,13 +67,15 @@ export async function invoiceOrders(settings: SiigoSettings, orderIds: string[],
     // Órdenes a crédito: lo por cobrar vence a su plazo (15 o 30 días; quincenal = días de hoy a su fecha de corte)
     const creditDays = orders.filter(o => o.creditDays != null)
       .map(o => isCorte(o.creditDays) ? Math.max(daysBetween(todayKey(), dueDateOf(o)!), 0) : o.creditDays!)
+    // Contado sin pagar (ventana de 1 día, lib/payWindow.ts): lo por cobrar vence al día siguiente (lo del sábado, el lunes)
+    if (!creditDays.length && split.credit > 0) creditDays.push(new Date(`${todayKey()}T12:00:00Z`).getUTCDay() === 6 ? 2 : 1)
     const inv = await createSiigoInvoice(
       settings,
       consumidorFinal ? null : client,
       lines,
       split,
       // Con saldo por cobrar: la fecha de pago y la cuenta (lib/paymentInfo.ts), que llegan al cliente en el correo de Siigo
-      `Pets & Lab · Órdenes ${orders.map(o => o.orderNumber).join(", ")}${consumidorFinal ? ` · Cliente: ${who}` : ""}${creditDays.length ? ` · Crédito: pagar a más tardar el ${addDays(todayKey(), Math.max(...creditDays)).split("-").reverse().join("/")}` : ""}${split.credit > 0 ? ` · Pagar en ${pagoTexto()}` : ""}`,
+      `Pets & Lab · Órdenes ${orders.map(o => o.orderNumber).join(", ")}${consumidorFinal ? ` · Cliente: ${who}` : ""}${creditDays.length ? ` · Pagar a más tardar el ${addDays(todayKey(), Math.max(...creditDays)).split("-").reverse().join("/")}` : ""}${split.credit > 0 ? ` · Pagar en ${pagoTexto()}` : ""}`,
       creditDays.length ? Math.max(...creditDays) : undefined,
     )
     await prisma.order.updateMany({

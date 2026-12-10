@@ -135,8 +135,9 @@ export async function moraClinics(clinicIds: (string | null | undefined)[]): Pro
 // ¿La clínica puede ver el resultado de esta orden? (rutas de PDF, fotos y enlaces de WhatsApp)
 export async function orderReleased(order: {
   clinicId: string | null; creditDays: number | null; exams: PayableExam[]; clinic?: { noCharge: boolean } | null
+  releasedUnpaidAt: Date | null
 }) {
-  const base = orderPayment(order.exams, order.clinic?.noCharge)
+  const base = orderPayment(order.exams, order.clinic?.noCharge, { onCredit: false, inMora: false, releasedUnpaid: !!order.releasedUnpaidAt })
   if (base.released || order.creditDays == null || !order.clinicId) return base.released
   return !(await moraClinics([order.clinicId])).has(order.clinicId)
 }

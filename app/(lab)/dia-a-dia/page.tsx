@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth"
 import { can } from "@/lib/permissions"
 import { prisma } from "@/lib/db"
 import { MENSAJEROS } from "@/lib/messengerRoutes"
+import { clinicDebts } from "@/lib/payWindow"
 import { BONO_PAQUETE, COLOR_COOKIE, loadDay, PLAN_MENSAJEROS } from "@/lib/routeDay"
 import { getManualRoutes } from "@/lib/manualRoutes"
 import { monthBonus, thisMonth } from "@/lib/bonus"
@@ -75,6 +76,7 @@ export default async function DiaADiaPage() {
         colors={colors}
         bono={BONO_PAQUETE}
         month={month}
+        debts={Object.fromEntries(Array.from((await clinicDebts()).values()).map(x => [x.clinicId, { total: x.total, since: x.since, blocked: x.blocked }]))}
       />
     </div>
   )

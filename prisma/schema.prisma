@@ -161,6 +161,9 @@ model Order {
   inTransit      Boolean       @default(false)
   arrivedAt      DateTime?
   arrivedByName  String?
+  // Ventana de 1 día (lib/payWindow.ts): el lab o el comercial liberó el resultado sin pago; queda como deuda del cliente
+  releasedUnpaidAt  DateTime?
+  releasedUnpaidBy  String?
   exams          OrderExam[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt

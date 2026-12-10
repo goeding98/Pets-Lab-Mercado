@@ -379,6 +379,14 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   Plazo SEMANAL (`termDays`/`creditDays` = 7; IYAPI desde 7/12/2026, cupo $1.000.000): funciona igual que el quincenal
   (`isCorte`, `corteDue`) pero por semana: lo de lunes a domingo vence el lunes siguiente (`semanaDue`), se factura junto
   la noche del domingo y en mora desde el martes.
+- Ventana de 1 día para clientes de CONTADO (`lib/payWindow.ts`, 10/12/2026): el resultado solo se libera con la muestra
+  pagada COMPLETA (un abono parcial ya no basta, `lib/payment.ts: orderPayment`), a crédito al día, o si el lab/comercial
+  tocó "Liberar resultado sin pago" (`Order.releasedUnpaidAt`, `actions/payments.ts: releaseUnpaid`, `canReleaseUnpaid`).
+  Eso es deuda del día; si al día siguiente sigue sin pagar (lo del sábado tiene el domingo, `graceEnd`) el cliente queda
+  bloqueado (`clinicDebts().blocked`): no se puede liberar nada sin pago hasta que pague. La deuda sale en /muestras ("Por
+  cobrar", `UnpaidDebts`), ficha y listado de clientes, Nueva muestra (`OrderForm` debts), Día a día (aviso en la parada),
+  la muestra (`DebtBanner`) y el Portal Vet. Se cobra marcando "Pagado" en cada muestra. En Siigo lo no pagado de contado
+  va por cobrar a 1 día (sábado: 2).
   Las acciones nuevas devuelven `{ error }` (Next oculta el texto de los errores lanzados en producción).
 - Dashboard financiero (`app/(lab)/finanzas/`, `lib/finance.ts`, CSV en `/finanzas/csv`): solo Michel y Guillermo
   (`lib/permissions.ts: FINANCE_EMAILS` + `canSeeFinance`, revisado en middleware, menú y página; Marcelo es ADMIN

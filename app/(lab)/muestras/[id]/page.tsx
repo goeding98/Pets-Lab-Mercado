@@ -24,6 +24,9 @@ import { examParts, sectionPart } from "@/lib/reportParts"
 import { A15_KEYS, a15KeyOf, isA15Excluded } from "@/lib/a15"
 import DeleteOrderButton from "./DeleteOrderButton"
 import ArrivedButton from "./ArrivedButton"
+import DebtBanner from "@/components/DebtBanner"
+import { canReleaseUnpaid, clinicDebt } from "@/lib/payWindow"
+import { dayKey } from "@/lib/credit"
 import { canMarkArrival, isInTransit, URGENTE_MIN } from "@/lib/transit"
 import { TrackOpenSample } from "@/components/OpenSamplesBar"
 import { headers } from "next/headers"
@@ -73,7 +76,7 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
   const canEdit = can(session?.user.role, "resultados.editar")
   // Línea de crédito del cliente (/credito) y si está en mora: una orden a crédito se libera sin pago si está al día
   const credit = order.clinicId && !order.clinic?.noCharge ? await getClinicCredit(order.clinicId) : null
-  const payment = orderPayment(order.exams, order.clinic?.noCharge ?? false, { onCredit: order.creditDays != null, inMora: !!credit?.inMora })
+  const payment = orderPayment(order.exams, order.clinic?.noCharge ?? false, { onCredit: order.creditDays != null, inMora: !!credit?.inMora, releasedUnpaid: !!order.releasedUnpaidAt })
   const creditInfo = {
     line: credit?.line?.active ? { termDays: credit.line.termDays, limit: credit.line.limit, used: credit.used } : null,
     inMora: !!credit?.inMora,
@@ -123,6 +126,9 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
     id: r.id, nombre: r.name, marca: r.brand ?? "", lote: r.lot ?? "", vence: r.expiresAt!.toISOString().slice(0, 10),
   }))
 
+  // Deuda del cliente liberada sin pago (ventana de 1 día, lib/payWindow.ts)
+  const debt = order.creditDays == null && !order.clinic?.noCharge ? await clinicDebt(order.clinicId) : null
+
   // En camino: el mensajero la tiene y no ha llegado al lab (lib/transit.ts)
   const camino = isInTransit(order)
   const caminoDesde = order.inTransit ? order.createdAt : (order.pickup?.pickedAt ?? order.createdAt)
@@ -131,6 +137,7 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
 
   return (
     <div className="px-4 py-6 md:px-8 md:py-8 max-w-4xl">
+      {debt && <div className="mb-5"><DebtBanner debt={debt} clinicName={order.clinic?.name ?? "El cliente"} excludeId={order.id} /></div>}
       {camino && (
         <div className={`mb-5 flex flex-wrap items-center gap-3 px-4 py-3 text-white ${caminoMin >= URGENTE_MIN ? "bg-red-700" : "bg-red-600"}`}>
           <p className="flex-1 font-sans text-[13px]">
@@ -230,6 +237,11 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
         canMark={can(session?.user.role, "pagos")}
         clinicName={order.clinic?.name ?? null}
         credit={creditInfo}
+        window={{
+          canRelease: canReleaseUnpaid(session?.user.role),
+          released: order.releasedUnpaidAt ? { by: order.releasedUnpaidBy ?? "—", day: dayKey(order.releasedUnpaidAt) } : null,
+          debt: debt ? { total: debt.total, since: debt.since, blocked: debt.blocked, count: debt.orders.length } : null,
+        }}
       />
 
       {order.notes && (

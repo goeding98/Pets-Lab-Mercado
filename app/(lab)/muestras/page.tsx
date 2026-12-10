@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { prisma } from "@/lib/db"
 import { isInTransit } from "@/lib/transit"
+import UnpaidDebts from "./UnpaidDebts"
 import { computeNetPrice, getPaymentStatus as getExamPaymentStatus } from "@/lib/billing"
 import { orderPayment } from "@/lib/payment"
 import { getServerSession } from "next-auth"
@@ -84,7 +85,7 @@ export default async function MuestrasPage({
   // Clientes en mora (lib/credit.ts): sus órdenes a crédito sin pagar quedan retenidas
   const mora = await moraClinics(orders.filter(o => o.creditDays != null).map(o => o.clinicId))
   const rows = orders.map(order => {
-    const pay = orderPayment(order.exams, order.clinic?.noCharge, { onCredit: order.creditDays != null, inMora: mora.has(order.clinicId ?? "") })
+    const pay = orderPayment(order.exams, order.clinic?.noCharge, { onCredit: order.creditDays != null, inMora: mora.has(order.clinicId ?? ""), releasedUnpaid: !!order.releasedUnpaidAt })
     return {
       order,
       s: STATUS_LABELS[order.status] ?? { label: order.status, className: "bg-black/10 text-ink" },
@@ -97,6 +98,7 @@ export default async function MuestrasPage({
       retenido: order.exams.some(e => e.status === "COMPLETADO") && !pay.released,
       // El mensajero la tiene y no ha llegado al lab (lib/transit.ts)
       camino: isInTransit(order),
+      fiado: !!order.releasedUnpaidAt && !pay.fullyPaid,
     }
   })
   const badge = "font-mono text-[8px] tracking-[0.15em] uppercase px-2 py-0.5"
@@ -121,6 +123,7 @@ export default async function MuestrasPage({
         </Link>
       </div>
 
+      <UnpaidDebts />
       <PendingPickups canMark={can(role, "muestras.crear")} />
 
       {/* Sedes de Pets & Pets (el domiciliario recoge por sede) */}
@@ -173,7 +176,7 @@ export default async function MuestrasPage({
 
       {/* Celular: una tarjeta por orden */}
       <div className="md:hidden space-y-2.5">
-        {rows.map(({ order, s, p, retenido, camino }) => (
+        {rows.map(({ order, s, p, retenido, camino, fiado }) => (
           <Link key={order.id} href={`/muestras/${order.id}`} className="block bg-white border border-black/10 px-4 py-3 active:bg-salvia-50">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -198,6 +201,7 @@ export default async function MuestrasPage({
               <span className={`${p.className} ${badge}`}>{p.label}</span>
               {retenido && <span className={`${badge} bg-red-100 text-red-800`}>Retenido</span>}
               {camino && <span className={`${badge} bg-red-600 text-white`}>En camino</span>}
+              {fiado && <span className={`${badge} bg-amber-100 text-amber-900`}>Liberada sin pago</span>}
             </div>
           </Link>
         ))}
@@ -217,7 +221,7 @@ export default async function MuestrasPage({
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ order, s, p, retenido, camino }, i) => (
+            {rows.map(({ order, s, p, retenido, camino, fiado }, i) => (
               <tr key={order.id} className={`border-b border-black/[0.06] hover:bg-salvia-50/50 transition-colors ${i % 2 !== 0 ? "bg-black/[0.015]" : ""}`}>
                 <td className="px-4 py-3">
                   <Link href={`/muestras/${order.id}`} className="font-mono text-[11px] text-salvia-700 hover:underline">
@@ -237,6 +241,7 @@ export default async function MuestrasPage({
                 <td className="px-4 py-3"><span className={`${s.className} ${badge}`}>{s.label}</span>{camino && <span className="block w-fit mt-1 font-mono text-[7px] tracking-[0.15em] uppercase bg-red-600 text-white px-1.5 py-0.5">En camino</span>}</td>
                 <td className="px-4 py-3">
                   <span className={`${p.className} ${badge}`}>{p.label}</span>
+                  {fiado && <span className="block w-fit mt-1 font-mono text-[7px] tracking-[0.15em] uppercase bg-amber-100 text-amber-900 px-1.5 py-0.5">Liberada sin pago</span>}
                   {retenido && (
                     <span className="block w-fit mt-1 font-mono text-[7px] tracking-[0.15em] uppercase bg-red-100 text-red-800 px-1.5 py-0.5" title="Resultado listo pero sin pago: la clínica no lo ve">
                       Retenido

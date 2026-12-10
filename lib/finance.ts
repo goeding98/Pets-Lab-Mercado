@@ -148,7 +148,7 @@ export async function getFinance(period: ReturnType<typeof resolvePeriod>) {
   const all = await prisma.order.findMany({
     where: { OR: [{ clinicId: null }, { clinic: { noCharge: false } }] },
     select: {
-      id: true, orderNumber: true, patientName: true, createdAt: true, clinic: { select: { name: true, noCharge: true } },
+      id: true, orderNumber: true, patientName: true, createdAt: true, releasedUnpaidAt: true, clinic: { select: { name: true, noCharge: true } },
       exams: { select: { price: true, discountType: true, discountValue: true, amountPaid: true, status: true } },
     },
   })
@@ -156,7 +156,7 @@ export async function getFinance(period: ReturnType<typeof resolvePeriod>) {
   const debtors = new Map<string, { name: string; balance: number; orders: number }>()
   const held: { id: string; orderNumber: string; patientName: string; clinic: string; balance: number }[] = []
   for (const o of all) {
-    const pay = orderPayment(o.exams, o.clinic?.noCharge)
+    const pay = orderPayment(o.exams, o.clinic?.noCharge, { onCredit: false, inMora: false, releasedUnpaid: !!o.releasedUnpaidAt })
     if (pay.balance > 0) {
       portfolio += pay.balance
       const k = o.clinic?.name ?? "Particular / sin clínica"

@@ -3,6 +3,7 @@ import Link from "next/link"
 import { prisma } from "@/lib/db"
 import { getClinicCredits, termLabel } from "@/lib/credit"
 import { formatCOP } from "@/lib/payment"
+import { clinicDebts, type ClinicDebt } from "@/lib/payWindow"
 
 // Busca sin tildes ni mayúsculas, y en el NIT sin puntos ni guiones
 const norm = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -22,6 +23,8 @@ export default async function ClientesPage({ searchParams }: { searchParams: { q
     : all
   // Crédito de cada cliente (lib/credit.ts): plazo, deuda y si está congelado
   const credits = await getClinicCredits(clinics.map(c => c.id))
+  // Contado: lo liberado sin pago que aún deben (ventana de 1 día, lib/payWindow.ts)
+  const debts = await clinicDebts(clinics.map(c => c.id))
 
   return (
     <div className="px-4 py-6 md:px-8 md:py-8 max-w-6xl">
@@ -73,7 +76,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { q
                   )}
                 </td>
                 <td className="px-4 py-3 font-mono text-[11px] text-ink-2">{clinic.nit ?? "—"}</td>
-                <td className="px-4 py-3"><CreditBadge c={credits.get(clinic.id)} /></td>
+                <td className="px-4 py-3"><CreditBadge c={credits.get(clinic.id)} debt={debts.get(clinic.id)} /></td>
                 <td className="px-4 py-3 font-sans text-xs text-ink-2">
                   {clinic.contactName ?? "—"}
                   {clinic.phone && <span className="block">{clinic.phone}</span>}
@@ -115,8 +118,18 @@ export default async function ClientesPage({ searchParams }: { searchParams: { q
 
 type Credit = Awaited<ReturnType<typeof getClinicCredits>> extends Map<string, infer C> ? C : never
 // Estado del crédito en el listado: sin línea, al día (con lo que debe) o congelado por mora
-function CreditBadge({ c }: { c?: Credit }) {
-  if (!c?.line?.active) return <span className="font-mono text-[9px] text-ink-2">Contado</span>
+function CreditBadge({ c, debt }: { c?: Credit; debt?: ClinicDebt }) {
+  if (!c?.line?.active) {
+    if (!debt) return <span className="font-mono text-[9px] text-ink-2">Contado</span>
+    return (
+      <span className="block min-w-[120px]">
+        <span className={`inline-block font-mono text-[7px] tracking-[0.15em] uppercase px-1.5 py-0.5 ${debt.blocked ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-900"}`}>
+          {debt.blocked ? "Retenido · debe" : "Debe de hoy"}
+        </span>
+        <span className="block font-sans text-[11px] text-ink-2 mt-0.5">{formatCOP(debt.total)} sin pagar</span>
+      </span>
+    )
+  }
   const cls = c.inMora ? "bg-red-100 text-red-800" : "bg-azul-100 text-azul-800"
   return (
     <span className="block min-w-[120px]">

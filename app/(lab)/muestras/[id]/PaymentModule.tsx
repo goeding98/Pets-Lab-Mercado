@@ -1,7 +1,7 @@
 "use client"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { setOrderPaid } from "@/actions/payments"
+import { releaseUnpaid, setOrderPaid } from "@/actions/payments"
 import { setOrderCredit } from "@/actions/credit"
 import { PAYMENT_METHODS, formatCOP, type OrderPayment } from "@/lib/payment"
 import { termLabel } from "@/lib/creditTerms"
@@ -9,7 +9,7 @@ import { termLabel } from "@/lib/creditTerms"
 // Pago de la muestra (arriba en el detalle). Marcar "Pagado" registra el pago completo en Caja y
 // libera el resultado a la clínica; mientras no haya pago, el resultado queda retenido.
 export default function PaymentModule({
-  orderId, payment, hasResults, canMark, clinicName, credit,
+  orderId, payment, hasResults, canMark, clinicName, credit, window,
 }: {
   orderId: string
   payment: OrderPayment
@@ -18,6 +18,8 @@ export default function PaymentModule({
   clinicName: string | null
   // Línea de crédito activa del cliente (/credito), si está en mora y el plazo/vencimiento de esta orden si va a crédito
   credit?: { line: { termDays: number; limit: number; used: number } | null; inMora: boolean; days: number | null; due: string | null }
+  // Ventana de 1 día (lib/payWindow.ts): si se puede liberar sin pago, si ya se liberó y la deuda del cliente
+  window?: { canRelease: boolean; released: { by: string; day: string } | null; debt: { total: number; since: string; blocked: boolean; count: number } | null }
 }) {
   const [notice, setNotice] = useState<string | null>(null)
   const router = useRouter()
@@ -61,6 +63,17 @@ export default function PaymentModule({
     })
   }
   const fmtDay = (d: string) => d.split("-").reverse().join("/")
+
+  function release() {
+    if (!confirm("¿Liberar el resultado sin pago? La clínica lo ve ya y queda debiendo. Si mañana no ha pagado, sus próximos resultados quedan retenidos.")) return
+    setError(null)
+    startTransition(async () => {
+      const r = await releaseUnpaid(orderId)
+      if (r.error) setError(r.error)
+      else router.refresh()
+    })
+  }
+  const unpaidOpen = !payment.onCredit && !payment.fullyPaid && payment.total > 0
 
   const retained = !payment.released && hasResults
   const box = retained ? "border-red-300 bg-red-50" : payment.released ? "border-azul-200 bg-azul-50/60" : "border-amber-300 bg-amber-50"
@@ -128,6 +141,28 @@ export default function PaymentModule({
         </div>
       )}
 
+      {unpaidOpen && !payment.released && window?.debt?.blocked && (
+        <p className="font-sans text-[13px] mt-3 bg-white border border-red-300 text-red-800 px-3 py-2">
+          <strong>No se puede liberar sin pago:</strong> {clinicName ?? "el cliente"} debe {formatCOP(window.debt.total)} desde el {fmtDay(window.debt.since)}
+          ({window.debt.count} {window.debt.count === 1 ? "muestra" : "muestras"}). Primero debe pagar eso y esta muestra.
+        </p>
+      )}
+      {unpaidOpen && !payment.released && window?.canRelease && !window.debt?.blocked && hasResults && (
+        <div className="flex flex-wrap items-center gap-3 mt-3">
+          <button type="button" onClick={release} disabled={pending}
+            className="border border-amber-700 text-amber-900 bg-white font-mono text-[9px] tracking-[0.15em] uppercase px-3 py-1.5 hover:bg-amber-50">
+            {pending ? "Guardando…" : "Liberar resultado sin pago"}
+          </button>
+          <span className="font-sans text-[11px] text-ink-2">Queda como deuda de hoy{window.debt ? ` (ya debe ${formatCOP(window.debt.total)} de hoy)` : ""}. Si mañana no ha pagado, sus próximos resultados quedan retenidos.</span>
+        </div>
+      )}
+      {unpaidOpen && window?.released && (
+        <p className="font-sans text-[13px] mt-3 bg-white border border-amber-300 text-amber-900 px-3 py-2">
+          <strong>Liberado sin pago</strong> por {window.released.by} el {fmtDay(window.released.day)}: la clínica ya ve el resultado y debe {formatCOP(payment.balance)}.
+          Hay que cobrarlo; si no paga, sus próximos resultados quedan retenidos.
+        </p>
+      )}
+
       <p className="font-sans text-[13px] mt-3 text-ink">
         {payment.total <= 0 ? (
           <>Esta muestra no tiene precio: el resultado se entrega sin cobro. Si se debe cobrar, ponle precio en Caja.</>
@@ -136,13 +171,15 @@ export default function PaymentModule({
             ? <><strong className="text-red-700">Cliente en mora:</strong> tiene facturas a crédito vencidas, así que este resultado queda retenido hasta que se ponga al día (Cartera).</>
             : <>A crédito: la clínica recibe el resultado sin pagar. Saldo {formatCOP(payment.balance)} en Cartera.</>
         ) : retained ? (
-          <><strong className="text-red-700">Resultado retenido:</strong> el cliente no ha pagado. La clínica no lo ve hasta que se marque el pago ({formatCOP(payment.balance)}).</>
+          <><strong className="text-red-700">Resultado retenido:</strong> el cliente no ha pagado. La clínica no lo ve hasta que se marque el pago completo ({formatCOP(payment.balance)}).</>
         ) : !payment.released ? (
           <>Pendiente de pago. Si no se paga antes, el resultado quedará retenido cuando esté listo.</>
         ) : payment.fullyPaid ? (
           <>Pagado. La clínica recibe el resultado apenas esté listo.</>
+        ) : window?.released ? (
+          <>Saldo pendiente {formatCOP(payment.balance)}.</>
         ) : (
-          <>Pago parcial: la clínica ya puede ver el resultado. Saldo pendiente {formatCOP(payment.balance)}.</>
+          <>Pago parcial: saldo pendiente {formatCOP(payment.balance)}.</>
         )}
       </p>
       {notice && <p className="font-sans text-xs text-red-700 font-medium mt-2">{notice}</p>}

@@ -37,6 +37,7 @@ export default function OrderForm({
   paymentOption = false,
   discounts = [],
   creditLines = [],
+  debts = [],
   readyCheck = false,
 }: {
   templates: (ExamTemplate & { clients?: { id: string }[] })[]
@@ -48,6 +49,8 @@ export default function OrderForm({
   paymentOption?: boolean
   discounts?: { clinicId: string; percent: number; areas: string[] }[] // vigentes hoy (solo para el total del staff)
   creditLines?: { clinicId: string; termDays: number; limit: number; used: number; inMora: boolean }[] // líneas activas (/credito)
+  // Deuda liberada sin pago de cada cliente de contado (ventana de 1 día, lib/payWindow.ts): aviso al elegir la clínica
+  debts?: { clinicId: string; total: number; since: string; count: number; blocked: boolean }[]
   readyCheck?: boolean // Portal Vet: casilla "la muestra ya está lista" (recogidas con garantía, lib/pickups.ts)
 }) {
   const [payMode, setPayMode] = useState<"" | "paid" | "credit">("")
@@ -66,6 +69,7 @@ export default function OrderForm({
   const noCharge = clinics?.find(c => c.id === clinicId)?.noCharge ?? false
   const branchOptions = clinics ? clinics.find(c => c.id === clinicId)?.branches ?? [] : ownBranches ?? []
   const creditLine = creditLines.find(l => l.clinicId === clinicId)
+  const debt = debts.find(d => d.clinicId === clinicId)
   // En mora (congelado) no hay crédito nuevo; con línea quincenal, lo no pagado queda a crédito solo
   const autoCredit = !!creditLine && isCorte(creditLine.termDays) && !creditLine.inMora
   const mode = payMode === "credit" && (!creditLine || creditLine.inMora) ? "" : payMode === "" && autoCredit ? "credit" : payMode
@@ -166,6 +170,12 @@ export default function OrderForm({
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
+              {debt && (
+                <p className={`mt-2 font-sans text-[12px] px-3 py-2 border ${debt.blocked ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+                  <strong>Debe {formatCOP(debt.total)}</strong> de {debt.count} {debt.count === 1 ? "muestra liberada" : "muestras liberadas"} sin pago desde el {debt.since.split("-").reverse().slice(0, 2).join("/")}.{" "}
+                  {debt.blocked ? "Sus resultados nuevos quedan retenidos hasta que pague lo anterior y lo nuevo: cóbrale." : "Debe pagarlo hoy."}
+                </p>
+              )}
             </div>
           )}
           {branchOptions.length > 0 && (

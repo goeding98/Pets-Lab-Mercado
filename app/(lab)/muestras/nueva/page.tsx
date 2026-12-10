@@ -4,6 +4,7 @@ import OrderForm from "@/components/OrderForm"
 import { createOrder } from "@/actions/orders"
 import { bogotaDay } from "@/lib/discounts"
 import { getClinicCredits } from "@/lib/credit"
+import { clinicDebts } from "@/lib/payWindow"
 
 export const metadata: Metadata = { title: "Nueva muestra" }
 
@@ -31,11 +32,14 @@ export default async function NuevaMuestraPage() {
     .filter(c => c.line?.active)
     .map(c => ({ clinicId: c.clinicId, termDays: c.line!.termDays, limit: c.line!.limit, used: c.used, inMora: c.inMora }))
 
+  // Deuda liberada sin pago (ventana de 1 día): aviso al elegir la clínica
+  const debts = Array.from((await clinicDebts()).values()).map(d => ({ clinicId: d.clinicId, total: d.total, since: d.since, count: d.orders.length, blocked: d.blocked }))
+
   return (
     <div className="px-4 py-6 md:px-8 md:py-8 max-w-3xl">
       <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase">Muestras</p>
       <h1 className="font-serif text-[28px] font-medium tracking-[-0.02em] mt-1 mb-6">Registrar nueva muestra</h1>
-      <OrderForm templates={templates} clinics={clinics} discounts={discounts} creditLines={creditLines} action={createOrder} paymentOption />
+      <OrderForm templates={templates} clinics={clinics} discounts={discounts} creditLines={creditLines} debts={debts} action={createOrder} paymentOption />
     </div>
   )
 }

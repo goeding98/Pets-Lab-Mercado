@@ -15,7 +15,7 @@ export async function GET(
 
   const photo = await prisma.examPhoto.findUnique({
     where: { id: params.photoId },
-    include: { orderExam: { select: { order: { select: { clinicId: true, creditDays: true, clinic: { select: { noCharge: true } }, exams: { select: { price: true, discountType: true, discountValue: true, amountPaid: true } } } } } } },
+    include: { orderExam: { select: { order: { select: { clinicId: true, creditDays: true, releasedUnpaidAt: true, clinic: { select: { noCharge: true } }, exams: { select: { price: true, discountType: true, discountValue: true, amountPaid: true } } } } } } },
   })
   if (!photo) return new NextResponse("No encontrado", { status: 404 })
 

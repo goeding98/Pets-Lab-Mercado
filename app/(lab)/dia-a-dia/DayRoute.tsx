@@ -24,13 +24,15 @@ const RESULT: Record<string, { label: string; cls: string }> = {
   NO_LISTA: { label: "No estaba listo", cls: "text-red-700" },
 }
 
-export default function DayRoute({ d, templates, topIds, colors, bono, month }: {
+export default function DayRoute({ d, templates, topIds, colors, bono, month, debts = {} }: {
   d: { color: string; hex: string; hasRoute: boolean; vuelta: number; vueltas: number; horario: Vuelta[]; todo: DayStop[]; done: DoneStop[]; bonusToday: number }
   templates: Tpl[]
   topIds: string[]
   colors: { nombre: string; color: string }[]
   bono: number
   month: { confirmed: number; pending: number; amount: number; paid: boolean }
+  // Deuda liberada sin pago por cliente (ventana de 1 día, lib/payWindow.ts): se le avisa al llegar para que cobre
+  debts?: Record<string, { total: number; since: string; blocked: boolean }>
 }) {
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -147,6 +149,14 @@ export default function DayRoute({ d, templates, topIds, colors, bono, month }: 
               <div className="mx-4 mt-1 px-3 py-2 bg-salvia-50 font-sans text-[14px] flex justify-between gap-2">
                 <span>Recoger antes de las <b>{time(cur.pickup.deadline)}</b></span>
                 <Countdown deadline={cur.pickup.deadline} />
+              </div>
+            )}
+
+            {debts[cur.clinicId] && (
+              <div className={`mx-4 mt-1 px-3 py-2 border font-sans text-[14px] ${debts[cur.clinicId].blocked ? "bg-red-50 border-red-300 text-red-900" : "bg-amber-50 border-amber-300 text-amber-900"}`}>
+                <b>Esta clínica debe {new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(debts[cur.clinicId].total)}</b> de muestras del{" "}
+                {debts[cur.clinicId].since.split("-").reverse().slice(0, 2).join("/")}. Cóbrale: si te pagan, avisa en el grupo para que lo marquen pagado.
+                {debts[cur.clinicId].blocked && " Hasta que pague, sus resultados nuevos no se entregan."}
               </div>
             )}
 

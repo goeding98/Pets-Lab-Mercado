@@ -10,6 +10,8 @@ import { formatCOP, orderPayment } from "@/lib/payment"
 import { formatDateTime } from "@/lib/dates"
 import { getClinicCredit } from "@/lib/credit"
 import CreditStatement from "./CreditStatement"
+import { clinicDebt, fmtDebtDay } from "@/lib/payWindow"
+import { PAGO } from "@/lib/paymentInfo"
 import LoyaltyCard from "@/components/LoyaltyCard"
 import { getLoyaltyStatuses, loyaltyLeaders } from "@/lib/loyalty"
 import PickupTracker from "./PickupTracker"
@@ -74,7 +76,9 @@ export default async function PortalVetDashboardPage({
   // Un resultado sin pago no se entrega (lib/payment.ts): se ve como "pendiente de pago", sin PDF
   // Estado de cuenta a crédito (lib/credit.ts): con mora, sus órdenes a crédito sin pagar quedan retenidas
   const credit = noCharge ? null : await getClinicCredit(session.user.clinicId)
-  const payOf = (o: (typeof orders)[number]) => orderPayment(o.exams, noCharge, { onCredit: o.creditDays != null, inMora: !!credit?.inMora })
+  // Resultados entregados sin pago (ventana de 1 día, lib/payWindow.ts)
+  const debt = noCharge ? null : await clinicDebt(session.user.clinicId)
+  const payOf = (o: (typeof orders)[number]) => orderPayment(o.exams, noCharge, { onCredit: o.creditDays != null, inMora: !!credit?.inMora, releasedUnpaid: !!o.releasedUnpaidAt })
   const held = (o: (typeof orders)[number]) => !payOf(o).released
   // Club Pets & Lab (lib/loyalty.ts): barra de progreso del corte quincenal
   const loyalty = noCharge ? undefined : (await getLoyaltyStatuses([session.user.clinicId])).get(session.user.clinicId)
@@ -113,6 +117,18 @@ export default async function PortalVetDashboardPage({
 
       {loyalty && <LoyaltyCard s={loyalty} leaders={leaders} />}
 
+      {debt && (
+        <div className={`mb-8 border px-5 py-4 font-sans text-[13px] ${debt.blocked ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+          <p>
+            <strong>Tienes {formatCOP(debt.total)} pendientes</strong> de {debt.orders.length} {debt.orders.length === 1 ? "muestra" : "muestras"} del{" "}
+            {fmtDebtDay(debt.since)} ({debt.orders.map(o => o.orderNumber).join(", ")}) cuyo resultado te entregamos antes del pago.{" "}
+            {debt.blocked
+              ? "Mientras esté pendiente, tus resultados nuevos quedan retenidos y se entregan apenas registremos el pago."
+              : "Págalo hoy para que tus próximos resultados se sigan entregando sin esperar el pago."}
+          </p>
+          <p className="mt-1">Paga en {PAGO.banco}, {PAGO.tipo} N.º <strong className="font-mono">{PAGO.numero}</strong> ({PAGO.titular}, NIT {PAGO.nit}), o en efectivo al mensajero. Envía el comprobante a {PAGO.comprobante}.</p>
+        </div>
+      )}
       {credit && (credit.line?.active || credit.used > 0) && <CreditStatement credit={credit} />}
 
       {searchParams.enviada && (
