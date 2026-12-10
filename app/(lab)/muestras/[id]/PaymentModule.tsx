@@ -23,7 +23,7 @@ export default function PaymentModule({
 }) {
   const [notice, setNotice] = useState<string | null>(null)
   const router = useRouter()
-  const [method, setMethod] = useState<string>(PAYMENT_METHODS[0].value)
+  const [asking, setAsking] = useState(false) // "¿Cómo pagó?" al marcar pagado
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -36,12 +36,17 @@ export default function PaymentModule({
     )
   }
 
-  function toggle(paid: boolean) {
-    if (!paid && !confirm("¿Quitar el pago de esta muestra? Si no hay ningún pago, la clínica deja de ver el resultado.")) return
+  // Marcar pagado pide cómo pagó (efectivo o transferencia); si la orden ya estaba facturada, el pago pasa solo a
+  // contabilidad (Siigo, lib/siigoReceipts.ts)
+  function toggle(paid: boolean, method?: string) {
+    if (!paid && !confirm("¿Quitar el pago de esta muestra? Sin pago, la clínica deja de ver el resultado.")) return
     setError(null)
+    setNotice(null)
+    setAsking(false)
     startTransition(async () => {
       try {
-        await setOrderPaid(orderId, paid, method)
+        const r = await setOrderPaid(orderId, paid, method)
+        if (r?.warning) setNotice(r.warning)
         router.refresh()
       } catch (e) {
         setError((e as Error).message || "No se pudo guardar el pago.")
@@ -96,22 +101,32 @@ export default function PaymentModule({
 
         {canMark && payment.total > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            {!payment.fullyPaid && (
-              <select value={method} onChange={e => setMethod(e.target.value)} disabled={pending}
-                className="border border-black/20 bg-white px-2 py-1.5 text-xs font-sans">
-                {PAYMENT_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-              </select>
+            {payment.fullyPaid ? (
+              <>
+                <span className="border border-azul-700 bg-azul-700 text-bone font-mono text-[10px] tracking-[0.18em] uppercase px-3 py-1.5">
+                  {pending ? "Guardando…" : "Pagado"}
+                </span>
+                <button type="button" onClick={() => toggle(false)} disabled={pending} className="font-mono text-[9px] tracking-[0.15em] uppercase text-ink-2 hover:text-red-700 underline">
+                  Quitar pago
+                </button>
+              </>
+            ) : asking ? (
+              <>
+                <span className="font-sans text-[12px] text-ink">¿Cómo pagó?</span>
+                {PAYMENT_METHODS.map(m => (
+                  <button key={m.value} type="button" onClick={() => toggle(true, m.value)} disabled={pending}
+                    className="border border-azul-700 bg-white text-azul-700 font-mono text-[10px] tracking-[0.15em] uppercase px-3 py-1.5 hover:bg-azul-700 hover:text-bone">
+                    {m.label}
+                  </button>
+                ))}
+                <button type="button" onClick={() => setAsking(false)} disabled={pending} className="font-mono text-[9px] tracking-[0.15em] uppercase text-ink-2 underline">Cancelar</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setAsking(true)} disabled={pending}
+                className="border border-black/30 bg-white text-ink font-mono text-[10px] tracking-[0.18em] uppercase px-3 py-1.5 hover:border-azul-700">
+                {pending ? "Guardando…" : "Marcar pagado"}
+              </button>
             )}
-            <label className={`flex items-center gap-2 border px-3 py-1.5 cursor-pointer select-none ${payment.fullyPaid ? "border-azul-700 bg-azul-700 text-bone" : "border-black/30 bg-white text-ink"} ${pending ? "opacity-60" : ""}`}>
-              <input
-                type="checkbox"
-                checked={payment.fullyPaid}
-                disabled={pending}
-                onChange={e => toggle(e.target.checked)}
-                className="w-4 h-4 accent-azul-700"
-              />
-              <span className="font-mono text-[10px] tracking-[0.18em] uppercase">{pending ? "Guardando…" : "Pagado"}</span>
-            </label>
           </div>
         )}
       </div>

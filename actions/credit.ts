@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db"
 import { can, canManageCredit, canSeeCartera } from "@/lib/permissions"
 import { CREDIT_LIMITS, CREDIT_TERMS, getClinicCredit, netOfExam, termLabel, todayKey } from "@/lib/credit"
 import { PAYMENT_METHODS, formatCOP } from "@/lib/payment"
+import { syncOrdersReceipts } from "@/lib/siigoReceipts"
 
 function revalidateCredit(orderIds: string[] = []) {
   revalidatePath("/credito")
@@ -124,6 +125,8 @@ async function registerCreditPaymentCore(clinicId: string, amount: number, date:
     }),
   ])
   revalidateCredit(Array.from(new Set(allocations.map(a => a.orderId))))
+  // Lo ya facturado pasa a Siigo como recibo de caja (lib/siigoReceipts.ts)
+  return syncOrdersReceipts(Array.from(new Set(allocations.map(a => a.orderId))), method === "TRANSFERENCIA" ? "TRANSFERENCIA" : "EFECTIVO", by)
 }
 
 // Anula un abono: le resta a cada examen lo que se le había aplicado
@@ -142,6 +145,8 @@ async function deleteCreditPaymentCore(paymentId: string) {
     prisma.creditPayment.delete({ where: { id: paymentId } }),
   ])
   revalidateCredit(Array.from(new Set(allocations.map(a => a.orderId))))
+  // Se borran en Siigo los recibos de caja de ese abono (lib/siigoReceipts.ts)
+  return syncOrdersReceipts(Array.from(new Set(allocations.map(a => a.orderId))), p.method === "TRANSFERENCIA" ? "TRANSFERENCIA" : "EFECTIVO", session!.user.name ?? "Petslab")
 }
 
 // Acciones públicas: devuelven { error } en vez de lanzar (en producción Next oculta el texto de los errores)

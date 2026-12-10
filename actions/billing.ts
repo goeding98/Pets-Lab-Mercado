@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { can } from "@/lib/permissions"
 import { getClinicCredit } from "@/lib/credit"
+import { syncOrdersReceipts } from "@/lib/siigoReceipts"
 
 async function requireStaff() {
   const session = await getServerSession(authOptions)
@@ -21,7 +22,7 @@ type BillingFields = Partial<{
   amountPaid: number
 }>
 
-export async function updateBilling(orderExamId: string, fields: BillingFields): Promise<{ error?: string }> {
+export async function updateBilling(orderExamId: string, fields: BillingFields): Promise<{ error?: string; warning?: string }> {
   await requireStaff()
 
   // Crédito solo si el cliente tiene línea activa (/credito); la orden queda a crédito (Order.creditDays) mientras
@@ -49,9 +50,17 @@ export async function updateBilling(orderExamId: string, fields: BillingFields):
     if (still === 0) await prisma.order.update({ where: { id: exam.orderId }, data: { creditDays: null } })
   }
 
+  // Cambió lo pagado de una orden ya facturada: se cuadra su factura en Siigo con recibos de caja (lib/siigoReceipts.ts)
+  let warning: string | undefined
+  if (fields.amountPaid !== undefined) {
+    const m = await prisma.orderExam.findUnique({ where: { id: orderExamId }, select: { paymentMethod: true } })
+    const s = await getServerSession(authOptions)
+    warning = (await syncOrdersReceipts([exam.orderId], m?.paymentMethod === "TRANSFERENCIA" ? "TRANSFERENCIA" : "EFECTIVO", s?.user.name ?? "Petslab")).warning
+  }
+
   revalidatePath("/caja")
   revalidatePath("/cartera", "layout")
   revalidatePath("/muestras")
   revalidatePath(`/muestras/${exam.orderId}`)
-  return {}
+  return warning ? { warning } : {}
 }

@@ -8,10 +8,11 @@ import { computeNetPrice } from "@/lib/billing"
 import { PAYMENT_METHODS, formatCOP, orderPayment } from "@/lib/payment"
 import { canReleaseUnpaid, clinicDebt, fmtDebtDay } from "@/lib/payWindow"
 import { todayKey } from "@/lib/credit"
+import { syncOrdersReceipts } from "@/lib/siigoReceipts"
 
 // Casilla "Pagado" de una muestra: registra en Caja el pago completo de todos sus exámenes (o lo
 // quita). Al quedar pagada, el resultado se libera solo a la clínica (ver lib/payment.ts).
-export async function setOrderPaid(orderId: string, paid: boolean, method?: string) {
+export async function setOrderPaid(orderId: string, paid: boolean, method?: string): Promise<{ warning?: string }> {
   const session = await getServerSession(authOptions)
   if (!session || !can(session.user.role, "pagos")) throw new Error("No autorizado")
   if (paid && !PAYMENT_METHODS.some(m => m.value === method)) throw new Error("Selecciona el medio de pago")
@@ -31,10 +32,14 @@ export async function setOrderPaid(orderId: string, paid: boolean, method?: stri
     ),
   )
 
+  // Si la orden ya estaba facturada por cobrar, el pago pasa a Siigo como recibo de caja (lib/siigoReceipts.ts)
+  const sync = await syncOrdersReceipts([orderId], method === "TRANSFERENCIA" ? "TRANSFERENCIA" : "EFECTIVO", session.user.name ?? "Petslab")
+
   revalidatePath(`/muestras/${orderId}`)
   revalidatePath("/muestras")
   revalidatePath("/caja")
   revalidatePath("/portal-vet/dashboard")
+  return sync
 }
 
 // "Liberar resultado sin pago": la clínica ve el resultado aunque no haya pagado y queda como deuda del día. No se puede

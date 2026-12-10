@@ -60,25 +60,43 @@ export const siigoReady = (s: SiigoSettings | null): s is SiigoSettings =>
 // ── API ────────────────────────────────────────────────────────────────────────────────────────────
 export class SiigoError extends Error {}
 
+// El token de Siigo dura 24 h y pedir muchos seguidos hace que Siigo los rechace: se reutiliza 30 min por instancia
+let cached: { key: string; tok: string; until: number } | null = null
 async function token(s: Pick<SiigoSettings, "username" | "accessKeyEnc">): Promise<string> {
+  const key = `${s.username}|${s.accessKeyEnc}`
+  if (cached && cached.key === key && cached.until > Date.now()) return cached.tok
+  const tok = await freshToken(s)
+  cached = { key, tok, until: Date.now() + 30 * 60000 }
+  return tok
+}
+async function freshToken(s: Pick<SiigoSettings, "username" | "accessKeyEnc">, tries = 0): Promise<string> {
   const r = await fetch(`${API}/auth`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Partner-Id": PARTNER_ID },
     body: JSON.stringify({ username: s.username, access_key: decryptSecret(s.accessKeyEnc) }),
     cache: "no-store",
   })
+  if (r.status === 429 && tries < 4) {
+    await new Promise(res => setTimeout(res, 2500 * (tries + 1)))
+    return freshToken(s, tries + 1)
+  }
   const j = await r.json().catch(() => ({}))
   if (!r.ok || !j.access_token) throw new SiigoError("Siigo no aceptó las credenciales (usuario API o access key).")
   return j.access_token as string
 }
 
-async function api<T>(tok: string, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+async function api<T>(tok: string, path: string, init?: { method?: string; body?: unknown }, tries = 0): Promise<T> {
   const r = await fetch(`${API}${path}`, {
     method: init?.method ?? "GET",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, "Partner-Id": PARTNER_ID },
     body: init?.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   })
+  // Límite de consultas de Siigo (lo comparte el mismo usuario API con otras integraciones): espera y reintenta
+  if (r.status === 429 && tries < 4) {
+    await new Promise(res => setTimeout(res, 2500 * (tries + 1)))
+    return api<T>(tok, path, init, tries + 1)
+  }
   const j = await r.json().catch(() => ({}))
   if (!r.ok) {
     const msgs = (j?.Errors ?? j?.errors ?? []) as { Message?: string; message?: string; Params?: string[] }[]
@@ -90,7 +108,7 @@ async function api<T>(tok: string, path: string, init?: { method?: string; body?
 
 // Probar credenciales (sin guardar)
 export async function testSiigoCredentials(username: string, accessKey: string) {
-  await token({ username, accessKeyEnc: encryptSecret(accessKey) })
+  await freshToken({ username, accessKeyEnc: encryptSecret(accessKey) })
 }
 
 // Listas paginadas de Siigo (máx. 100 por página): trae todas, de a 5 páginas en paralelo
@@ -269,4 +287,52 @@ export async function sendSiigoInvoiceMail(s: SiigoSettings, id: string, email: 
 export async function listSiigoInvoices(s: SiigoSettings, dateStart: string) {
   const t = await token(s)
   return allPages<{ id: string; name: string; date: string; total: number; stamp?: { status?: string; observations?: string }; mail?: { status?: string } }>(t, `/v1/invoices?date_start=${dateStart}`)
+}
+
+// Consulta GET genérica (diagnóstico desde scripts del servidor)
+export async function siigoGet<T>(s: SiigoSettings, path: string) {
+  return api<T>(await token(s), path)
+}
+
+// ── Recibos de caja (pagos de facturas ya emitidas por cobrar, lib/siigoReceipts.ts) ─────────────────────
+// Comprobante "Recibo de caja" (RC-1) y centro de costo PETSLAB en Siigo. Las formas de pago son las mismas de la
+// factura: paymentCash = "Efectivo Petslab", paymentTransfer = "Transferencia Petslab" (cada una con su cuenta contable).
+export const SIIGO_RC_DOCUMENT = 16957
+export const SIIGO_COST_CENTER = 1002
+
+export type SiigoInvoiceRef = {
+  id: string; name: string; date: string; total: number; balance: number
+  customer?: { identification: string; branch_office?: number }
+  payments?: { id: number; name: string; value: number; due_date?: string }[]
+}
+export async function findSiigoInvoiceByName(s: SiigoSettings, name: string): Promise<SiigoInvoiceRef | null> {
+  const r = await api<{ results?: SiigoInvoiceRef[] }>(await token(s), `/v1/invoices?name=${encodeURIComponent(name)}`)
+  return r.results?.find(i => i.name === name) ?? null
+}
+
+// Recibo de caja que abona a la factura (DebtPayment) por `value`
+export async function createSiigoReceipt(s: SiigoSettings, inv: SiigoInvoiceRef, value: number, method: "EFECTIVO" | "TRANSFERENCIA", observations: string) {
+  const m = inv.name.match(/^(.*)-(\d+)$/)
+  if (!m) throw new SiigoError(`No se reconoce el número de factura ${inv.name}.`)
+  const paymentId = method === "TRANSFERENCIA" ? s.paymentTransfer : s.paymentCash
+  if (!paymentId || !inv.customer?.identification) throw new SiigoError("Falta la forma de pago o el cliente de la factura.")
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" })
+  const due = inv.payments?.find(p => p.due_date)?.due_date ?? inv.date
+  return api<{ id: string; name: string }>(await token(s), "/v1/vouchers", {
+    method: "POST",
+    body: {
+      document: { id: SIIGO_RC_DOCUMENT },
+      date: today,
+      type: "DebtPayment",
+      cost_center: SIIGO_COST_CENTER,
+      customer: { identification: inv.customer.identification, branch_office: inv.customer.branch_office ?? 0 },
+      items: [{ due: { prefix: m[1], consecutive: Number(m[2]), quote: 1, date: due }, value: Math.round(value) }],
+      payment: { id: paymentId, value: Math.round(value) },
+      observations: observations.slice(0, 4000),
+    },
+  })
+}
+
+export async function deleteSiigoVoucher(s: SiigoSettings, id: string) {
+  await api<unknown>(await token(s), `/v1/vouchers/${id}`, { method: "DELETE" })
 }

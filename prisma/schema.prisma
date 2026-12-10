@@ -422,3 +422,23 @@ model CreditPayment {
 
   @@index([clinicId])
 }
+
+// Recibos de caja que Petslab crea en Siigo cuando se paga algo de una factura ya emitida por cobrar (lib/siigoReceipts.ts).
+// status: EMITIDO | ANULADO (se borró en Siigo) | ERROR (no se pudo; la corrida de la noche vuelve a intentar esa factura)
+// | ANULAR (se quitó el pago pero no se pudo borrar en Siigo: hay que anularlo a mano)
+model SiigoReceipt {
+  id          String   @id @default(cuid())
+  invoiceName String
+  amount      Float
+  method      String
+  status      String
+  siigoId     String?
+  siigoName   String?
+  error       String?
+  byName      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([invoiceName])
+  @@index([status])
+}

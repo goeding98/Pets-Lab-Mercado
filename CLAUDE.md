@@ -387,6 +387,13 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   cobrar", `UnpaidDebts`), ficha y listado de clientes, Nueva muestra (`OrderForm` debts), Día a día (aviso en la parada),
   la muestra (`DebtBanner`) y el Portal Vet. Se cobra marcando "Pagado" en cada muestra. En Siigo lo no pagado de contado
   va por cobrar a 1 día (sábado: 2).
+- Recibos de caja automáticos en Siigo (`lib/siigoReceipts.ts`, modelo `SiigoReceipt`): al registrar/quitar un pago de
+  órdenes YA facturadas ("Marcar pagado" → ¿Cómo pagó? en la muestra, Caja `updateBilling`, abonos de Cartera) se cuadra
+  cada factura: saldo en Siigo vs. lo que Petslab dice que falta. Siigo debe más → recibo de caja RC-1 (DebtPayment,
+  centro de costo PETSLAB 1002, forma de pago Efectivo Petslab 11071 = cta 11050505 o Transferencia Petslab 11072 =
+  cta 11200502; `SIIGO_RC_DOCUMENT`/`SIIGO_COST_CENTER` en `lib/siigo.ts`). Petslab debe más → borra recibos de Petslab.
+  Fallas quedan `ERROR` y el cron de facturación las reintenta. Siigo limita consultas (429): `api`/`freshToken` reintentan
+  y el token se reutiliza 30 min. Las cuentas contables no se muestran en la interfaz.
   Las acciones nuevas devuelven `{ error }` (Next oculta el texto de los errores lanzados en producción).
 - Dashboard financiero (`app/(lab)/finanzas/`, `lib/finance.ts`, CSV en `/finanzas/csv`): solo Michel y Guillermo
   (`lib/permissions.ts: FINANCE_EMAILS` + `canSeeFinance`, revisado en middleware, menú y página; Marcelo es ADMIN

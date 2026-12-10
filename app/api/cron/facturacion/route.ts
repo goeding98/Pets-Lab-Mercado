@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { runAutoInvoicing } from "@/lib/siigoInvoicing"
+import { retryFailedReceipts } from "@/lib/siigoReceipts"
 
 // Facturación automática en Siigo (Vercel Cron, vercel.json: 04:00 UTC = 11 pm en Colombia): una factura por
 // cliente por día con todo lo pendiente. Si existe CRON_SECRET, Vercel lo manda como Bearer y aquí se exige.
@@ -13,7 +14,9 @@ export async function GET(req: NextRequest) {
   const hour = Number(new Date().toLocaleString("en-US", { timeZone: "America/Bogota", hour: "numeric", hour12: false }))
   try {
     const log = await runAutoInvoicing({ includeToday: hour >= 22, timeBudgetMs: 45000 })
-    return NextResponse.json({ issued: log.issued.length, failed: log.failed.length, remaining: log.remaining })
+    // Recibos de caja que Siigo no aceptó cuando se registró el pago (lib/siigoReceipts.ts)
+    const receipts = await retryFailedReceipts().catch(() => -1)
+    return NextResponse.json({ issued: log.issued.length, failed: log.failed.length, remaining: log.remaining, receipts })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
   }
