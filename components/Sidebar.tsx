@@ -39,7 +39,7 @@ function NavContent({ userName, role, path, flags }: { userName: string; role: s
     ...(flags.finance ? [{ href: "/finanzas", label: "Finanzas" }] : []),
     ...NAV.filter(({ perm }) => can(role, perm)),
     ...(flags.credit ? [{ href: "/credito", label: "Líneas de crédito" }] : []),
-    ...(flags.cartera ? [{ href: "/cartera", label: "Cartera" }] : []),
+    ...(flags.cartera ? [{ href: "/cobros", label: "Cuentas por cobrar" }, { href: "/cartera", label: "Cartera" }] : []),
     ...(flags.bonos ? [{ href: "/beneficio-mensajeros", label: "Beneficio mensajeros" }, { href: "/jornada-mensajeros", label: "Jornada mensajeros" }] : []),
   ]
   const current = activeHref(path, items.map(i => i.href))

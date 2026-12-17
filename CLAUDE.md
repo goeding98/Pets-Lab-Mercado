@@ -395,6 +395,12 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   Fallas quedan `ERROR` y el cron de facturación las reintenta. Siigo limita consultas (429): `api`/`freshToken` reintentan
   y el token se reutiliza 30 min. Las cuentas contables no se muestran en la interfaz.
   Las acciones nuevas devuelven `{ error }` (Next oculta el texto de los errores lanzados en producción).
+- Cuentas por cobrar (`app/(lab)/cobros/`, `lib/receivables.ts`; mismo acceso que Cartera: `canSeeCartera`, en middleware y menú):
+  TODO lo que debe cada cliente (órdenes con saldo, sin Pets & Pets ni particulares) clasificado en A crédito / Entregado sin
+  pago (`releasedUnpaidAt`) / Resultado listo retenido / En proceso, con vencido y antigüedad. Cuadra con "Cartera por
+  cobrar" de Finanzas. Por cliente: WhatsApp con el resumen ya escrito (`receivableMessage`), copiar mensaje y el estado
+  de cuenta público `/cuenta/<token>` (token kind "c" de `lib/shareLink.ts`, id = clinicId, 60 días, sin sesión, saldo del
+  día en que se abre, con los datos de pago de `lib/paymentInfo.ts`). `/r/<token>` rechaza el kind "c".
 - Dashboard financiero (`app/(lab)/finanzas/`, `lib/finance.ts`, CSV en `/finanzas/csv`): solo Michel y Guillermo
   (`lib/permissions.ts: FINANCE_EMAILS` + `canSeeFinance`, revisado en middleware, menú y página; Marcelo es ADMIN
   pero no lo ve). Venta = precio neto de Caja el día que se registra la muestra (Bogotá); recaudado = `amountPaid`

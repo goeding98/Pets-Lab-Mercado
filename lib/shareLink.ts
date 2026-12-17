@@ -4,7 +4,8 @@ import { createHmac, timingSafeEqual } from "crypto"
 // /r/<token>. El token va firmado con NEXTAUTH_SECRET (no se puede inventar ni cambiar de orden) y
 // vence. La regla de pago se vuelve a revisar al abrirlo (app/r/[token]/route.ts).
 // o = orden completa, e = un examen, p = partes de un perfil (id = "<examId>~<índices de examParts>", ej. "abc~0-2")
-export type ShareTarget = { kind: "o" | "e" | "p"; id: string }
+// c = estado de cuenta de un cliente (id = clinicId, app/cuenta/[token], lib/receivables.ts)
+export type ShareTarget = { kind: "o" | "e" | "p" | "c"; id: string }
 
 const SHARE_DAYS = 60
 const b64 = (b: Buffer) => b.toString("base64url")
@@ -24,6 +25,6 @@ export function readShareToken(token: string): ShareTarget | null {
   const expected = Buffer.from(sign(payload)), got = Buffer.from(sig)
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null
   if (parseInt(exp36, 36) * 1000 < Date.now()) return null
-  if (kind !== "o" && kind !== "e" && kind !== "p") return null
+  if (kind !== "o" && kind !== "e" && kind !== "p" && kind !== "c") return null
   return { kind, id }
 }

@@ -30,6 +30,7 @@ function message(text: string, status: number) {
 export async function GET(_req: Request, { params }: { params: { token: string } }) {
   const target = readShareToken(params.token)
   if (!target) return message("Este enlace no es válido o ya venció. Pide el resultado de nuevo al laboratorio.", 404)
+  if (target.kind === "c") return message("No encontramos este resultado.", 404) // estado de cuenta: va por /cuenta/<token>
 
   // p = partes de un perfil: "<examId>~<índices>"
   const [examId, partIdx] = target.kind === "p" ? target.id.split("~") : [target.id, ""]

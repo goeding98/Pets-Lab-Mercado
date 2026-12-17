@@ -38,7 +38,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // Líneas de crédito (Michel, Guillermo, Germán) y Cartera (ellos + Contabilidad): lib/permissions.ts
-  if (pathname === "/credito" || pathname.startsWith("/credito/") || pathname === "/cartera" || pathname.startsWith("/cartera/")) {
+  if (pathname === "/credito" || pathname.startsWith("/credito/") || pathname === "/cartera" || pathname.startsWith("/cartera/") || pathname === "/cobros" || pathname.startsWith("/cobros/")) {
     if (!token) return NextResponse.redirect(new URL("/login", req.url))
     const ok = pathname.startsWith("/credito") ? canManageCredit(token.role, token.email) : canSeeCartera(token.role, token.email)
     if (!ok) return NextResponse.redirect(new URL(homeFor(token.role), req.url))
@@ -83,6 +83,7 @@ export const config = {
     "/finanzas/:path*",
     "/credito/:path*",
     "/cartera/:path*",
+    "/cobros/:path*",
     "/dia-a-dia/:path*",
     "/beneficio-mensajeros/:path*",
     "/jornada-mensajeros/:path*",
