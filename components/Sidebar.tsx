@@ -33,13 +33,14 @@ function activeHref(path: string, hrefs: string[]) {
     .sort((a, b) => b.length - a.length)[0]
 }
 
-type Flags = { finance: boolean; credit: boolean; cartera: boolean; cobros: boolean; pipeline: boolean; bonos: boolean }
+type Flags = { finance: boolean; credit: boolean; cartera: boolean; cobros: boolean; pipeline: boolean; precios: boolean; bonos: boolean }
 
 function NavContent({ userName, role, path, flags }: { userName: string; role: string; path: string; flags: Flags }) {
   const items = [
     ...(flags.finance ? [{ href: "/finanzas", label: "Finanzas" }] : []),
     ...NAV.filter(({ perm }) => can(role, perm)),
     ...(flags.credit ? [{ href: "/credito", label: "Líneas de crédito" }] : []),
+    ...(flags.precios ? [{ href: "/precios", label: "Precios" }] : []),
     ...(flags.pipeline ? [{ href: "/pipeline", label: "Pipeline comercial" }] : []),
     ...(flags.cobros ? [{ href: "/cobros", label: "Cuentas por cobrar" }] : []),
     ...(flags.cartera ? [{ href: "/cartera", label: "Cartera" }] : []),
@@ -76,8 +77,8 @@ function NavContent({ userName, role, path, flags }: { userName: string; role: s
   )
 }
 
-export default function Sidebar({ userName, role, finance = false, credit = false, cartera = false, cobros = false, pipeline = false, bonos = false }: { userName: string; role: string; finance?: boolean; credit?: boolean; cartera?: boolean; cobros?: boolean; pipeline?: boolean; bonos?: boolean }) {
-  const flags = { finance, credit, cartera, cobros, pipeline, bonos }
+export default function Sidebar({ userName, role, finance = false, credit = false, cartera = false, cobros = false, pipeline = false, precios = false, bonos = false }: { userName: string; role: string; finance?: boolean; credit?: boolean; cartera?: boolean; cobros?: boolean; pipeline?: boolean; precios?: boolean; bonos?: boolean }) {
+  const flags = { finance, credit, cartera, cobros, pipeline, precios, bonos }
   const path = usePathname()
   const [open, setOpen] = useState(false)
 

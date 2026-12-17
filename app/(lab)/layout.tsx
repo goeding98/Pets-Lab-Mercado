@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth"
 import { redirect } from "next/navigation"
 import { authOptions } from "@/lib/auth"
-import { canManageCredit, canSeeBonos, canSeeCartera, canSeeCobros, canSeeFinance, canSeePipeline } from "@/lib/permissions"
+import { canManageCredit, canSeeBonos, canSeeCartera, canSeeCobros, canSeeFinance, canSeePipeline, canEditPrices } from "@/lib/permissions"
 import Sidebar from "@/components/Sidebar"
 import OpenSamplesBar from "@/components/OpenSamplesBar"
 import TransitAlert from "@/components/TransitAlert"
@@ -25,6 +25,7 @@ export default async function LabLayout({ children }: { children: React.ReactNod
         cartera={canSeeCartera(session.user.role, session.user.email)}
         cobros={canSeeCobros(session.user.role, session.user.email)}
         pipeline={canSeePipeline(session.user.role)}
+        precios={canEditPrices(session.user.role, session.user.email)}
         bonos={canSeeBonos(session.user.role, session.user.email)}
       />
       <main className="flex-1 min-w-0 overflow-auto">

@@ -165,6 +165,11 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   catálogo borra todos los `ExamTemplate`, promociones incluidas. `ExamTemplate.price` (opcional,
   hoy solo se edita en Promociones) se copia a `OrderExam.price` al crear la orden
   (`lib/orders.ts: examsWithListPrice`); después Caja lo edita por orden sin tocar el de lista.
+- Precios de lista (`app/(lab)/precios/`, `actions/prices.ts: setExamPrices`; solo `lib/permissions.ts: PRICE_EMAILS` = Michel y
+  Guillermo, en middleware, menú, página y acción; agregar ahí a Juan José cuando tenga usuario): todos los exámenes activos
+  (catálogo, perfiles, promociones, personalizados) con `ExamTemplate.price` editable en línea, ajuste por % de los filtrados
+  (borrador) y guardado en bloque. Cada cambio queda en `ExamPriceChange` (sin relación, sobrevive al examen). Solo afecta
+  órdenes nuevas.
 - Descuentos por cliente (`app/(lab)/descuentos/`, `actions/discounts.ts`, `lib/discounts.ts`, modelo `ClinicDiscount`; permiso
   `descuentos`: ADMIN y COMERCIAL): % para un cliente en todos los exámenes o en ciertas áreas (`areas` vacío = todos),
   entre `startDate` y `endDate` (AAAA-MM-DD Colombia, inclusive). Se aplica solo como descuento PORCENTAJE en el

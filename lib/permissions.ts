@@ -72,6 +72,13 @@ export function canSeeCobros(role: string | undefined | null, email: string | un
   return role === "ADMIN" || role === "STAFF" || canSeeCartera(role, email)
 }
 
+// Precios de lista de todos los exámenes (/precios): solo los administradores dueños, por correo. Juan José se agrega aquí
+// cuando tenga usuario.
+export const PRICE_EMAILS = ["michel@petspets.co", "guillermo@petspets.co"]
+export function canEditPrices(role: string | undefined | null, email: string | undefined | null): boolean {
+  return role === "ADMIN" && !!email && PRICE_EMAILS.includes(email.trim().toLowerCase())
+}
+
 // Pipeline comercial (/pipeline): el comercial y el equipo directivo (ADMIN)
 export function canSeePipeline(role: string | undefined | null): boolean {
   return role === "ADMIN" || role === "COMERCIAL"

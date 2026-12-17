@@ -473,3 +473,17 @@ model PipelineLead {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 }
+
+// Historial de cambios del precio de lista de un examen (/precios: solo los administradores de PRICE_EMAILS).
+// No es relación con ExamTemplate a propósito: el historial queda aunque el examen se borre.
+model ExamPriceChange {
+  id           String   @id @default(cuid())
+  templateId   String
+  templateName String
+  oldPrice     Float?
+  newPrice     Float?
+  byName       String
+  createdAt    DateTime @default(now())
+
+  @@index([templateId])
+}
