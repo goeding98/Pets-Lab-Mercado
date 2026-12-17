@@ -223,8 +223,11 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   solo de las elegidas, con lo GUARDADO aunque el perfil siga pendiente (excepción a "un borrador nunca sale": lo decide el
   personal). Sin PDF adjunto ni comentarios/fotos generales del perfil. Solo se pueden elegir partes con datos guardados.
 - Equipo de química A15 (`lib/a15.ts`, `muestras/[id]/A15Import.tsx`, botón "Cargar resultados del A15" en la muestra si tiene
-  parámetros del equipo): se pegan/suben capturas de "Resultados muestra"; se leen en el navegador con tesseract.js (texto a x2
-  + segunda lectura solo-dígitos de cada celda a x2 y x3; si no coinciden, amarillo "Revisar"). `A15_TECHS` = técnica del equipo
+  parámetros del equipo): se pegan/suben capturas de "Resultados muestra"; se leen en el navegador con tesseract.js. `cleanForOcr`
+  invierte las filas SELECCIONADAS (fondo azul, letra blanca) y quita la cuadrícula. Si hay encabezado (Técnica … Conc.) se lee
+  por columnas (`a15Columns`/`a15CellsByColumns`: el valor es Conc., no Abs; el nombre se relee en su celda si va en 2 renglones);
+  si no, el primer número tras el tipo. Cada valor: lectura de la línea + solo-dígitos a 2 escalas + dígito por dígito, validadas
+  con el conteo de caracteres de la celda (`glyphSpans`/`pickReading`); sin mayoría, amarillo "Revisar". `A15_TECHS` = técnica del equipo
   → `ExamField.key`; albúmina/proteínas/globulinas vienen en g/L y se pasan a g/dL. "Pasar a los exámenes" lanza `A15_EVENT`
   y cada `ExamResultForm` abierto llena sus campos con ese key (no los calculados ni los completados sin "Editar"; nunca
   Citoquímico/orina). No guarda: se revisa y se da Guardar. A/G y BUN/Creatinina del equipo no se usan.

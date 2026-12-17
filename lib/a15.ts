@@ -108,8 +108,27 @@ export function toPetslab(t: A15Tech, value: string, unitRead: string): string {
 // valores ("[SER", "|39", "118.10").
 export function cleanForOcr(px: Uint8ClampedArray | Uint8Array, w: number, h: number) {
   const dark = new Uint8Array(w * h)
+  const gray = new Uint8Array(w * h)
+  for (let i = 0; i < w * h; i++) gray[i] = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2])
+  // Filas SELECCIONADAS en el equipo: fondo azul oscuro con letra blanca. Cada línea de píxeles se lleva a "letra oscura
+  // sobre fondo claro": si su fondo (la mediana) es oscuro se invierte, y se estira el contraste para que el fondo quede
+  // blanco. Sin esto, la regla de abajo (línea >50 % oscura = borde de la tabla) borraba las filas azules enteras.
+  const hist = new Uint32Array(256)
+  for (let y = 0; y < h; y++) {
+    hist.fill(0)
+    for (let x = 0; x < w; x++) hist[gray[y * w + x]]++
+    let acc = 0, median = 255
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc * 2 >= w) { median = v; break } }
+    const inverted = median < 128
+    const bg = inverted ? 255 - median : median
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      const g = inverted ? 255 - gray[i] : gray[i]
+      gray[i] = bg > 0 ? Math.min(255, Math.round((g * 255) / bg)) : g
+    }
+  }
   for (let i = 0; i < w * h; i++) {
-    const g = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2])
+    const g = gray[i]
     px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = g
     dark[i] = g < 140 ? 1 : 0
   }
@@ -130,6 +149,100 @@ export function cleanForOcr(px: Uint8ClampedArray | Uint8Array, w: number, h: nu
       }
     }
   }
+}
+
+// ── Lectura por columnas (con encabezado) ─────────────────────────────────────────────────────────
+// La pantalla "Resultados muestra" puede traer las columnas Abs y Conc.: el resultado es Conc., no el primer número.
+// Si el OCR encuentra la fila de encabezado (Técnica … Conc.), cada palabra se asigna a su columna por posición.
+export type OcrBox = { x0: number; y0: number; x1: number; y1: number }
+export type OcrWord = { text: string; bbox: OcrBox }
+export type OcrLine = { words: OcrWord[]; bbox: OcrBox }
+export type A15Columns = { headerY: number; tech: [number, number]; conc: [number, number]; unit: [number, number] }
+export type A15Cell = { techText: string; techRect: OcrBox; value: OcrWord; unit: string }
+
+const cx = (b: OcrBox) => (b.x0 + b.x1) / 2
+export function a15Columns(lines: OcrLine[]): A15Columns | null {
+  for (const l of lines) {
+    const hs = l.words.filter(w => /[a-zñáéíóú]{2,}/i.test(w.text))
+    const ti = hs.findIndex(w => /^t[eé]cnica/i.test(w.text))
+    const ci = hs.findIndex(w => /^conc/i.test(w.text))
+    if (ti < 0 || ci < 0 || ci < ti) continue
+    // Límites de cada columna: a mitad de camino entre el centro de su encabezado y el del vecino
+    const range = (i: number): [number, number] => [
+      i > 0 ? (cx(hs[i - 1].bbox) + cx(hs[i].bbox)) / 2 : 0,
+      i < hs.length - 1 ? (cx(hs[i].bbox) + cx(hs[i + 1].bbox)) / 2 : Infinity,
+    ]
+    const ui = hs.findIndex((w, i) => i > ci && /^unid/i.test(w.text))
+    const conc = range(ci)
+    return { headerY: l.bbox.y1, tech: range(ti), conc, unit: ui > 0 ? range(ui) : [conc[1], conc[1] + (conc[1] - conc[0]) * 1.5] }
+  }
+  return null
+}
+
+// Filas de datos debajo del encabezado: la que tenga un número en la columna Conc. Devuelve también el rectángulo de la
+// celda "Técnica" de esa fila (hasta la mitad del espacio con las filas vecinas) para leer el nombre aparte: hay nombres en
+// dos renglones (CALCIUM / ARSENAZO) que el OCR de la línea completa revuelve.
+export function a15CellsByColumns(lines: OcrLine[], cols: A15Columns, imgHeight: number): A15Cell[] {
+  const inside = (w: OcrWord, [a, b]: [number, number]) => cx(w.bbox) >= a && cx(w.bbox) < b
+  const data = lines
+    .filter(l => l.bbox.y0 >= cols.headerY - 2)
+    .map(l => ({ l, value: l.words.find(w => inside(w, cols.conc) && cleanNumber(stripBorders(w.text)) !== null) }))
+    .filter((r): r is { l: OcrLine; value: OcrWord } => !!r.value)
+  return data.map(({ l, value }, i) => {
+    const prev = data[i - 1]?.l.bbox, next = data[i + 1]?.l.bbox
+    const top = prev ? (prev.y1 + l.bbox.y0) / 2 : Math.max(cols.headerY, l.bbox.y0 - (l.bbox.y1 - l.bbox.y0))
+    const bottom = next ? (l.bbox.y1 + next.y0) / 2 :Math.min(imgHeight, l.bbox.y1 + (l.bbox.y1 - l.bbox.y0))
+    return {
+      techText: l.words.filter(w => inside(w, cols.tech)).map(w => stripBorders(w.text)).join(" "),
+      techRect: { x0: cols.tech[0], y0: top, x1: cols.tech[1], y1: bottom },
+      value: { ...value, text: stripBorders(value.text) },
+      unit: l.words.filter(w => inside(w, cols.unit)).map(w => stripBorders(w.text)).join(" "),
+    }
+  })
+}
+
+// ── Conteo de caracteres de una celda ──────────────────────────────────────────────────────────────
+// La letra del A15 es tan pequeña que el OCR a veces pierde un dígito ("31" → "3": el "1" mide 1 píxel de ancho). En la
+// imagen limpia los caracteres no se tocan: separando por columnas en blanco se sabe cuántos hay (la coma/punto también
+// cuenta) y dónde está cada uno. Con eso se valida cuál lectura es la correcta y se puede leer dígito por dígito.
+export type Glyphs = { top: number; bottom: number; spans: [number, number][]; dots: boolean[] }
+export function glyphSpans(gray: (x: number, y: number) => number, box: OcrBox): Glyphs | null {
+  const x0 = Math.max(0, Math.floor(box.x0)), x1 = Math.ceil(box.x1), y0 = Math.max(0, Math.floor(box.y0)), y1 = Math.ceil(box.y1)
+  const ink = (x: number, y: number) => gray(x, y) < 160
+  let top = Infinity, bottom = -1
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (ink(x, y)) { top = Math.min(top, y); bottom = Math.max(bottom, y) }
+  if (bottom < 0 || bottom - top < 4) return null
+  const spans: [number, number][] = []
+  for (let x = x0; x < x1; x++) {
+    let has = false
+    for (let y = top; y <= bottom && !has; y++) has = ink(x, y)
+    if (!has) continue
+    const s = x
+    while (x + 1 < x1 && (() => { for (let y = top; y <= bottom; y++) if (ink(x + 1, y)) return true; return false })()) x++
+    spans.push([s, x])
+  }
+  // Separador decimal: solo tiene tinta en la parte baja
+  const dots = spans.map(([a, b]) => {
+    for (let y = top; y < bottom - 2; y++) for (let x = a; x <= b; x++) if (ink(x, y)) return false
+    return true
+  })
+  return spans.length ? { top, bottom, spans, dots } : null
+}
+// Caracteres (dígitos y separadores) de una lectura cruda del OCR
+export const charCount = (raw: string | null) => (raw ?? "").replace(/[^0-9.,-]/g, "").length
+
+// Elige el valor entre varias lecturas crudas. Con el conteo de caracteres: gana la más repetida de las que tienen esa
+// cantidad. Devuelve también si es seguro.
+export function pickReading(raws: (string | null)[], count: number | null): { value: string | null; sure: boolean } {
+  const reads = raws.map(r => ({ raw: r, val: r == null ? null : cleanNumber(r) })).filter((r): r is { raw: string; val: string } => r.val !== null)
+  if (reads.length === 0) return { value: null, sure: false }
+  const pool = count ? reads.filter(r => charCount(r.raw) === count) : reads
+  const use = pool.length ? pool : reads
+  const counts = new Map<string, number>()
+  for (const r of use) counts.set(r.val, (counts.get(r.val) ?? 0) + 1)
+  const [top, n] = Array.from(counts.entries()).sort((a, z) => z[1] - a[1])[0]
+  // Seguro: el conteo de caracteres se conoce y al menos dos lecturas válidas coinciden y son mayoría
+  return { value: top, sure: !!count && pool.length > 0 && n >= 2 && n * 2 > use.length }
 }
 
 // Quita restos de bordes pegados a una palabra leída: "[SER" → "SER", "|39" → "39"

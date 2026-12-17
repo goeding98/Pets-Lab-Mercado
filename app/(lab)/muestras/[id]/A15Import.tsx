@@ -1,8 +1,8 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
 import {
-  A15_EVENT, cleanForOcr, cleanNumber, isTypeToken, matchTech, stripBorders, toPetslab,
-  type A15EventDetail, type A15FillReport, type A15Tech,
+  A15_EVENT, a15CellsByColumns, a15Columns, cleanForOcr, cleanNumber, glyphSpans, isTypeToken, matchTech, pickReading, stripBorders, toPetslab,
+  type A15EventDetail, type A15FillReport, type A15Tech, type OcrBox, type OcrLine,
 } from "@/lib/a15"
 
 // "Cargar desde el A15": se pegan o suben capturas de la ventana "Resultados muestra" del equipo de química,
@@ -21,16 +21,19 @@ type Img = { id: number; url: string; name: string; status: "leyendo" | "listo" 
 
 type Tess = typeof import("tesseract.js")
 type Worker = Awaited<ReturnType<Tess["createWorker"]>>
-let workers: Promise<{ text: Worker; digits: Worker }> | null = null
+let workers: Promise<{ text: Worker; digits: Worker; glyph: Worker; cellText: Worker }> | null = null
 function getWorkers() {
   if (!workers) {
     workers = (async () => {
       const { createWorker } = await import("tesseract.js")
-      const [text, digits] = await Promise.all([createWorker("eng"), createWorker("eng")])
+      const [text, digits, glyph, cellText] = await Promise.all([createWorker("eng"), createWorker("eng"), createWorker("eng"), createWorker("eng")])
       await text.setParameters({ preserve_interword_spaces: "1" })
       // Segunda lectura solo de la celda del resultado, restringida a números (corrige "a1" → "41")
       await digits.setParameters({ tessedit_char_whitelist: "0123456789.,-", tessedit_pageseg_mode: "7" as never })
-      return { text, digits }
+      // Un solo carácter (lectura dígito por dígito) y el nombre de la técnica en su celda (puede ir en dos renglones)
+      await glyph.setParameters({ tessedit_char_whitelist: "0123456789", tessedit_pageseg_mode: "10" as never })
+      await cellText.setParameters({ tessedit_pageseg_mode: "6" as never })
+      return { text, digits, glyph, cellText }
     })()
     workers.catch(() => { workers = null })
   }
@@ -68,48 +71,97 @@ function scaled(src: HTMLCanvasElement, s: number) {
   return c
 }
 
+// Un dígito suelto, agrandado con suavizado y margen blanco (lectura dígito por dígito)
+function glyphCanvas(base: HTMLCanvasElement, x0: number, y0: number, w: number, h: number) {
+  const s = 6, pad = 4
+  const c = document.createElement("canvas")
+  c.width = (w + 2 * pad) * s
+  c.height = (h + 2 * pad) * s
+  const ctx = c.getContext("2d")!
+  ctx.fillStyle = "#fff"
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.imageSmoothingQuality = "high"
+  ctx.drawImage(base, x0, y0, w, h, pad * s, pad * s, w * s, h * s)
+  return c
+}
+
 async function readScreenshot(file: Blob): Promise<{ rows: Row[]; sample?: string }> {
-  const { text, digits } = await getWorkers()
+  const { text, digits, glyph, cellText } = await getWorkers()
   const img = await loadImage(file)
   const base = cleaned(img)
+  const px = base.getContext("2d")!.getImageData(0, 0, base.width, base.height).data
+  const gray = (x: number, y: number) => (x < 0 || y < 0 || x >= base.width || y >= base.height ? 255 : px[(y * base.width + x) * 4])
   // Capturas pequeñas (tabla con letra chica) se agrandan más
   const s1 = base.width < 500 ? 3 : 2
   const c1 = scaled(base, s1)
   const c2 = scaled(base, s1 * 1.5)
   const { data } = await text.recognize(c1)
+  const lines = (data.lines ?? []) as unknown as OcrLine[]
   const rows: Row[] = []
   let sample: string | undefined
-  for (const line of data.lines ?? []) {
-    const words = line.words.map(w => ({ ...w, text: stripBorders(w.text) })).filter(w => w.text.trim())
-    const ti = words.findIndex((w, i) => i > 0 && isTypeToken(w.text))
-    // Sin columna TIPO: el valor es la primera palabra numérica después del nombre
-    const vi = ti > 0 ? ti + 1 : words.findIndex((w, i) => i > 0 && cleanNumber(w.text) !== null)
-    if (vi <= 0 || !words[vi]) {
-      // Código de la muestra (ej. PIKIHUERTAS26): una sola palabra antes de la tabla
-      if (!sample && rows.length === 0 && words.length === 1 && /^[A-Z0-9_-]{4,}$/i.test(words[0].text) && !/^T[EÉ]CNICAS$/i.test(words[0].text)) sample = words[0].text
-      continue
-    }
-    const nameWords = words.slice(0, ti > 0 ? ti : vi)
-    const tech = matchTech(nameWords.map(w => w.text).join(" "))
-    if (!tech) continue
-    const b = words[vi].bbox
+
+  // Valor de una celda: lectura de la línea + solo-números a 2 escalas + dígito por dígito, validadas con el conteo de
+  // caracteres de la celda (lib/a15.ts: glyphSpans / pickReading)
+  async function readValue(wordText: string, b: OcrBox) {
     const pad = 8
     const cell = async (canvas: HTMLCanvasElement, k: number) => {
       const r = await digits.recognize(canvas, {
         rectangle: { left: Math.max(0, (b.x0 - pad) * k), top: Math.max(0, (b.y0 - pad) * k), width: (b.x1 - b.x0 + 2 * pad) * k, height: (b.y1 - b.y0 + 2 * pad) * k },
       })
-      return cleanNumber(r.data.text)
+      return r.data.text.trim()
     }
-    const reads = [cleanNumber(words[vi].text), await cell(c1, 1), await cell(c2, 1.5)]
-    const valid = reads.filter((v): v is string => v !== null)
-    if (valid.length === 0) continue
-    const counts = new Map<string, number>()
-    for (const v of valid) counts.set(v, (counts.get(v) ?? 0) + 1)
-    // Gana la lectura más repetida; si empatan, la de solo números a la primera escala
-    const [top, n] = Array.from(counts.entries()).sort((a, z) => z[1] - a[1])[0]
-    const device = n > 1 ? top : (reads[1] ?? valid[0])
-    const unit = words[vi + 1]?.text ?? ""
-    rows.push({ tech, device, unit, value: toPetslab(tech, device, unit), sure: valid.length === 3 && counts.size === 1 && !(tech.max && Number(device) > tech.max) })
+    const g = glyphSpans(gray, { x0: b.x0 / s1 - 2, y0: b.y0 / s1 - 2, x1: b.x1 / s1 + 2, y1: b.y1 / s1 + 2 })
+    let perGlyph: string | null = null
+    if (g && g.spans.length <= 8) {
+      let out = ""
+      for (let i = 0; i < g.spans.length; i++) {
+        const [a, z] = g.spans[i]
+        if (g.dots[i]) { out += "."; continue }
+        const r = await glyph.recognize(glyphCanvas(base, a, g.top, z - a + 1, g.bottom - g.top + 1))
+        const d = r.data.text.trim()
+        if (!/^\d$/.test(d)) { out = ""; break }
+        out += d
+      }
+      perGlyph = out || null
+    }
+    const raws = [wordText, await cell(c1, 1), await cell(c2, 1.5), perGlyph]
+    return pickReading(raws, g ? g.spans.length : null)
+  }
+
+  const cols = a15Columns(lines)
+  if (cols) {
+    // Con encabezado: el resultado es la columna "Conc." (puede haber una columna "Abs" antes) y la unidad la de "Unidades"
+    for (const c of a15CellsByColumns(lines, cols, c1.height)) {
+      let tech = matchTech(c.techText)
+      if (!tech) {
+        const r = c.techRect
+        const left = Math.max(0, r.x0), top = Math.max(0, r.y0)
+        const t = await cellText.recognize(c1, { rectangle: { left, top, width: Math.min(c1.width, r.x1) - left, height: Math.min(c1.height, r.y1) - top } })
+        tech = matchTech(t.data.text.replace(/\s+/g, " "))
+      }
+      if (!tech) continue
+      const { value, sure } = await readValue(c.value.text, c.value.bbox)
+      if (value === null) continue
+      rows.push({ tech, device: value, unit: c.unit, value: toPetslab(tech, value, c.unit), sure: sure && !(tech.max && Number(value) > tech.max) })
+    }
+  } else {
+    for (const line of lines) {
+      const words = line.words.map(w => ({ ...w, text: stripBorders(w.text) })).filter(w => w.text.trim())
+      const ti = words.findIndex((w, i) => i > 0 && isTypeToken(w.text))
+      // Sin columna TIPO: el valor es la primera palabra numérica después del nombre
+      const vi = ti > 0 ? ti + 1 : words.findIndex((w, i) => i > 0 && cleanNumber(w.text) !== null)
+      if (vi <= 0 || !words[vi]) {
+        // Código de la muestra (ej. PIKIHUERTAS26): una sola palabra antes de la tabla
+        if (!sample && rows.length === 0 && words.length === 1 && /^[A-Z0-9_-]{4,}$/i.test(words[0].text) && !/^T[EÉ]CNICAS$/i.test(words[0].text)) sample = words[0].text
+        continue
+      }
+      const tech = matchTech(words.slice(0, ti > 0 ? ti : vi).map(w => w.text).join(" "))
+      if (!tech) continue
+      const { value, sure } = await readValue(words[vi].text, words[vi].bbox)
+      if (value === null) continue
+      const unit = words[vi + 1]?.text ?? ""
+      rows.push({ tech, device: value, unit, value: toPetslab(tech, value, unit), sure: sure && !(tech.max && Number(value) > tech.max) })
+    }
   }
   URL.revokeObjectURL(img.src)
   return { rows, sample }
