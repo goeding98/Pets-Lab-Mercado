@@ -67,6 +67,11 @@ export function canSeeCartera(role: string | undefined | null, email: string | u
   return role === "CONTADOR" || canManageCredit(role, email)
 }
 
+// Cuentas por cobrar (/cobros): los de Cartera + el laboratorio (ADMIN y STAFF). Marcar pagado exige además "pagos".
+export function canSeeCobros(role: string | undefined | null, email: string | undefined | null): boolean {
+  return role === "ADMIN" || role === "STAFF" || canSeeCartera(role, email)
+}
+
 // Beneficio de los mensajeros (/beneficio-mensajeros, pago mensual de los $1.500 por paquete): Michel, Guillermo y Comercial
 export function canSeeBonos(role: string | undefined | null, email: string | undefined | null): boolean {
   return role === "COMERCIAL" || canSeeFinance(role, email)

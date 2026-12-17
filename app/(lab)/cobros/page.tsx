@@ -4,11 +4,12 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
-import { can, canSeeCartera } from "@/lib/permissions"
+import { can, canSeeCobros } from "@/lib/permissions"
 import { KIND_LABEL, getReceivables, receivableMessage, type ReceivableKind } from "@/lib/receivables"
 import { makeShareToken } from "@/lib/shareLink"
 import { formatCOP } from "@/lib/payment"
 import SendStatement from "./SendStatement"
+import OrdersPayTable from "./OrdersPayTable"
 
 export const metadata: Metadata = { title: "Cuentas por cobrar" }
 export const dynamic = "force-dynamic"
@@ -22,11 +23,13 @@ const KIND_CLS: Record<ReceivableKind, string> = {
 }
 
 // Cuentas por cobrar: todo lo que debe cada cliente, con su resumen y el estado de cuenta para reenviarle.
-// Michel, Guillermo, Germán y Contabilidad (lib/permissions.ts: canSeeCartera; también en middleware).
+// Michel, Guillermo, Germán, Contabilidad y el laboratorio (lib/permissions.ts: canSeeCobros; también en middleware).
+// Se marcan pagadas desde aquí (misma acción que la casilla "Pagado" de la muestra: libera el resultado y hace el recibo en Siigo).
 export default async function CobrosPage({ searchParams }: { searchParams: { q?: string; ver?: string } }) {
   const session = await getServerSession(authOptions)
-  if (!canSeeCartera(session?.user.role, session?.user.email)) redirect("/dashboard")
+  if (!canSeeCobros(session?.user.role, session?.user.email)) redirect("/dashboard")
   const canOpen = can(session?.user.role, "muestras.ver")
+  const canMark = can(session?.user.role, "pagos")
 
   const all = await getReceivables()
   const q = searchParams.q?.trim().toLowerCase()
@@ -117,40 +120,9 @@ export default async function CobrosPage({ searchParams }: { searchParams: { q?:
 
                 <div className="border-t border-black/[0.06] px-4 py-3">
                   <SendStatement phone={c.phone} message={receivableMessage(c, link)} link={link} />
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-sm min-w-[620px]">
-                      <thead>
-                        <tr className="text-left border-b border-black/10">
-                          {["Fecha", "Orden", "Paciente", "Exámenes", "Estado", "Factura", "Saldo"].map(h => (
-                            <th key={h} className="py-1.5 pr-3 font-mono text-[8px] tracking-[0.18em] uppercase text-salvia-700 font-normal">{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {c.orders.map(o => (
-                          <tr key={o.id} className="border-b border-black/[0.05] align-top">
-                            <td className="py-1.5 pr-3 font-sans text-xs whitespace-nowrap">{fmtDay(o.day)}<span className="block text-[10px] text-ink-2">{o.ageDays} d</span></td>
-                            <td className="py-1.5 pr-3 font-mono text-[11px]">
-                              {canOpen ? <Link href={`/muestras/${o.id}`} className="text-salvia-700 hover:underline">{o.orderNumber}</Link> : o.orderNumber}
-                            </td>
-                            <td className="py-1.5 pr-3 font-sans text-xs">{o.patientName}</td>
-                            <td className="py-1.5 pr-3 font-sans text-xs text-ink-2">{o.exams.join(", ")}</td>
-                            <td className="py-1.5 pr-3">
-                              <span className={`font-mono text-[8px] tracking-[0.12em] uppercase px-1.5 py-0.5 whitespace-nowrap ${o.overdue ? "bg-red-100 text-red-800" : KIND_CLS[o.kind]}`}>
-                                {KIND_LABEL[o.kind]}{o.kind === "CREDITO" && o.due ? ` · vence ${fmtDay(o.due)}` : ""}
-                              </span>
-                            </td>
-                            <td className="py-1.5 pr-3 font-sans text-xs">{o.invoice ?? "—"}</td>
-                            <td className="py-1.5 font-sans text-xs font-medium whitespace-nowrap">
-                              {formatCOP(o.balance)}{o.paid > 0 && <span className="block text-[10px] text-ink-2 font-normal">abonó {formatCOP(o.paid)}</span>}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <OrdersPayTable orders={c.orders} canOpen={canOpen} canMark={canMark} />
                   <p className="font-sans text-[11px] text-ink-2 mt-2">
-                    Para registrar un pago: casilla &quot;Pagado&quot; en cada muestra{c.byKind.CREDITO > 0 ? <>, o abono en <Link href={`/cartera/${c.clinicId}`} className="text-salvia-700 underline">Cartera</Link> para lo de crédito</> : null}.
+                    Marcar pagadas aquí equivale a la casilla &quot;Pagado&quot; de cada muestra (libera el resultado y, si ya está facturada, hace el recibo en Siigo).{c.byKind.CREDITO > 0 ? <> Un abono parcial de crédito se registra en <Link href={`/cartera/${c.clinicId}`} className="text-salvia-700 underline">Cartera</Link>.</> : null}
                   </p>
                 </div>
               </details>

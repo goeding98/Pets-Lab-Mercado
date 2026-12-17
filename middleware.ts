@@ -1,6 +1,6 @@
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
-import { can, canManageCredit, canSeeBonos, canSeeCartera, canSeeFinance, homeFor, routePermission } from "@/lib/permissions"
+import { can, canManageCredit, canSeeBonos, canSeeCartera, canSeeCobros, canSeeFinance, homeFor, routePermission } from "@/lib/permissions"
 import { PORTAL_SESSION_COOKIE } from "@/lib/sessionCookies"
 
 export async function middleware(req: NextRequest) {
@@ -40,7 +40,9 @@ export async function middleware(req: NextRequest) {
   // Líneas de crédito (Michel, Guillermo, Germán) y Cartera (ellos + Contabilidad): lib/permissions.ts
   if (pathname === "/credito" || pathname.startsWith("/credito/") || pathname === "/cartera" || pathname.startsWith("/cartera/") || pathname === "/cobros" || pathname.startsWith("/cobros/")) {
     if (!token) return NextResponse.redirect(new URL("/login", req.url))
-    const ok = pathname.startsWith("/credito") ? canManageCredit(token.role, token.email) : canSeeCartera(token.role, token.email)
+    const ok = pathname.startsWith("/credito") ? canManageCredit(token.role, token.email)
+      : pathname.startsWith("/cobros") ? canSeeCobros(token.role, token.email)
+      : canSeeCartera(token.role, token.email)
     if (!ok) return NextResponse.redirect(new URL(homeFor(token.role), req.url))
     return NextResponse.next()
   }

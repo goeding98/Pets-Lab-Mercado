@@ -38,6 +38,7 @@ export async function setOrderPaid(orderId: string, paid: boolean, method?: stri
   revalidatePath(`/muestras/${orderId}`)
   revalidatePath("/muestras")
   revalidatePath("/caja")
+  revalidatePath("/cobros")
   revalidatePath("/portal-vet/dashboard")
   return sync
 }
