@@ -30,6 +30,7 @@ export const A15_TECHS: A15Tech[] = [
   { name: "UREA UV", key: "urea", label: "Urea", max: 600 },
   { name: "AMYLASE DIRECT", key: "amilasa", label: "Amilasa", max: 10000 },
   { name: "FRUCTOSAMINE", key: "fructosamina", label: "Fructosamina", max: 1500 },
+  { name: "CK", key: "ck", label: "CK (Creatin Fosfoquinasa)", max: 50000 },
   { name: "ALBUMIN/GLOBULIN RATIO", key: null, label: "Relación A/G" }, // el equipo la redondea a 0; Petslab la calcula
   { name: "BUN", key: "nitrogeno_ureico_bun", label: "Nitrógeno Ureico (BUN)", max: 300 },
   { name: "BUN/CREATININE", key: null, label: "Relación BUN/Creatinina" },
@@ -160,10 +161,11 @@ export function cleanForOcr(px: Uint8ClampedArray | Uint8Array, w: number, h: nu
     if (n > w * 0.5) for (let x = 0; x < w; x++) white(y * w + x)
   }
   for (let x = 0; x < w; x++) {
-    // Línea vertical: un tramo oscuro continuo largo (las letras nunca lo forman)
+    // Línea vertical: un tramo continuo largo que no es blanco, oscuro o GRIS CLARO (las letras nunca lo forman). Las
+    // líneas claras de la cuadrícula, pegadas a la izquierda del valor, el OCR las leía como un "1" de más (177,33 → 1177,33).
     let run = 0, start = 0
     for (let y = 0; y <= h; y++) {
-      if (y < h && dark[y * w + x]) { if (run === 0) start = y; run++ }
+      if (y < h && gray[y * w + x] < 235) { if (run === 0) start = y; run++ }
       else {
         if (run > Math.max(25, h * 0.3)) for (let k = start; k < start + run; k++) white(k * w + x)
         run = 0
@@ -186,7 +188,7 @@ export function a15Columns(lines: OcrLine[]): A15Columns | null {
   for (const l of lines) {
     const hs = l.words.filter(w => /[a-zñáéíóú]{2,}/i.test(w.text))
     const ti = hs.findIndex(w => /^t[eé]cnica/i.test(w.text))
-    const ci = hs.findIndex(w => /^conc/i.test(w.text))
+    const ci = hs.findIndex(w => /^(conc|result)/i.test(w.text)) // "Conc." o "Resultado", según la pantalla del equipo
     if (ti < 0 || ci < 0 || ci < ti) continue
     // Límites de cada columna: a mitad de camino entre el centro de su encabezado y el del vecino
     const range = (i: number): [number, number] => [

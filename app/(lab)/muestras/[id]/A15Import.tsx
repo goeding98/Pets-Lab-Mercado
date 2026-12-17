@@ -102,8 +102,9 @@ async function readScreenshot(file: Blob, techs: A15Tech[]): Promise<{ rows: Row
   const rows: Row[] = []
   let sample: string | undefined
   // Una técnica reconocida siempre sale (si no se leyó el número, vacía y en amarillo para digitarla)
-  const push = (tech: A15Tech, value: string | null, sure: boolean, unit: string) =>
-    rows.push({ tech, device: value ?? "", unit, value: value === null ? "" : toPetslab(tech, value, unit), sure: value !== null && sure && !(tech.max && Number(value) > tech.max) })
+  // raw = lo que dice la pantalla cuando no es un número ("Low", "Out", "High"): se muestra para que se entienda el vacío
+  const push = (tech: A15Tech, value: string | null, sure: boolean, unit: string, raw = "") =>
+    rows.push({ tech, device: value ?? (/^[a-z*<>]{2,6}$/i.test(raw) ? raw : ""), unit, value: value === null ? "" : toPetslab(tech, value, unit), sure: value !== null && sure && !(tech.max && Number(value) > tech.max) })
 
   // Valor de una celda: lectura de la línea + solo-números a 2 escalas + dígito por dígito, validadas con el conteo de
   // caracteres de la celda (lib/a15.ts: glyphSpans / pickReading)
@@ -154,7 +155,7 @@ async function readScreenshot(file: Blob, techs: A15Tech[]): Promise<{ rows: Row
         tech = matchTech(cellName, techs)
       }
       const { value, sure } = await readValue(c.value.text, c.value.bbox)
-      if (tech) push(tech, value, sure, c.unit)
+      if (tech) push(tech, value, sure, c.unit, c.value.text)
       else {
         // No está en la homologación: sale para homologarla (nombre como lo leyó el OCR)
         const name = (cellName || c.techText).replace(/[^A-Za-z0-9 /().-]/g, "").replace(/\s+/g, " ").trim().toUpperCase()
