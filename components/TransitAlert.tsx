@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { markArrived } from "@/actions/transit"
 
 // Alerta roja arriba en el LIMS: muestras que un mensajero ya tiene y no han llegado al laboratorio (lib/transit.ts).
-// Se refresca cada minuto y al cambiar de página. Más de 2 h en camino = urgente.
+// Se refresca cada 3 min (solo con la pestaña visible), al volver a la pestaña y al cambiar de página. Más de 2 h en camino = urgente.
 
 type Item = { id: string; orderNumber: string; patientName: string; clinic: string | null; by: string | null; since: string; min: number; urgent: boolean }
 
@@ -35,9 +35,13 @@ export default function TransitAlert() {
   }, [])
 
   useEffect(() => { load() }, [load, path])
+  // Cada 3 min y solo con la pestaña visible (pestañas olvidadas abiertas gastaban CPU de Vercel);
+  // al volver a la pestaña se refresca de inmediato.
   useEffect(() => {
-    const t = setInterval(load, 60000)
-    return () => clearInterval(t)
+    const tick = () => { if (document.visibilityState === "visible") load() }
+    const t = setInterval(tick, 180000)
+    document.addEventListener("visibilitychange", tick)
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick) }
   }, [load])
 
   if (items.length === 0) return null
