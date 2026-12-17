@@ -227,7 +227,12 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   invierte las filas SELECCIONADAS (fondo azul, letra blanca) y quita la cuadrícula. Si hay encabezado (Técnica … Conc.) se lee
   por columnas (`a15Columns`/`a15CellsByColumns`: el valor es Conc., no Abs; el nombre se relee en su celda si va en 2 renglones);
   si no, el primer número tras el tipo. Cada valor: lectura de la línea + solo-dígitos a 2 escalas + dígito por dígito, validadas
-  con el conteo de caracteres de la celda (`glyphSpans`/`pickReading`); sin mayoría, amarillo "Revisar". `A15_TECHS` = técnica del equipo
+  con el conteo de caracteres de la celda (`glyphSpans`/`pickReading`; dígitos pegados → sin conteo); sin mayoría, amarillo
+  "Revisar". Sin encabezado, `inferA15Columns` deduce las columnas de las filas. Una técnica reconocida siempre sale (vacía si no
+  se leyó). Homologación de nombres = `A15_TECHS` + cambios en `LabSetting "a15-map"` (`lib/a15Map.ts: getA15Techs`), página
+  `/a15` (permiso `resultados.editar`) y botón "Homologar" en la ventana para técnicas "Sin homologar". `A15_DERIVED`: si el
+  equipo da UREA y no BUN se pasa BUN = urea ÷ 2,14 (en Petslab la urea es calculada). Banco de pruebas con variantes de
+  captura (azul/blanco/zoom/sin encabezado/recortada): mismo flujo en Node con tesseract.js + pngjs, fuera del repo. `A15_TECHS` = técnica del equipo
   → `ExamField.key`; albúmina/proteínas/globulinas vienen en g/L y se pasan a g/dL. "Pasar a los exámenes" lanza `A15_EVENT`
   y cada `ExamResultForm` abierto llena sus campos con ese key (no los calculados ni los completados sin "Editar"; nunca
   Citoquímico/orina). No guarda: se revisa y se da Guardar. A/G y BUN/Creatinina del equipo no se usan.

@@ -19,6 +19,7 @@ const NAV: { href: string; label: string; perm: Permission }[] = [
   { href: "/descuentos", label: "Descuentos", perm: "descuentos" },
   { href: "/lealtad", label: "Club de lealtad", perm: "descuentos" },
   { href: "/rangos", label: "Rangos de referencia", perm: "rangos" },
+  { href: "/a15", label: "Homologación A15", perm: "resultados.editar" },
   { href: "/usuarios", label: "Usuarios", perm: "usuarios" },
   { href: "/caja", label: "Caja", perm: "caja" },
   { href: "/facturacion", label: "Facturación", perm: "facturacion" },

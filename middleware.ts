@@ -89,6 +89,7 @@ export const config = {
     "/descuentos/:path*",
     "/lealtad/:path*",
     "/rangos/:path*",
+    "/a15/:path*",
     "/finanzas/:path*",
     "/credito/:path*",
     "/cartera/:path*",

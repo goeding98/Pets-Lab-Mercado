@@ -1,7 +1,8 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
+import { saveA15Tech } from "@/actions/a15Map"
 import {
-  A15_EVENT, a15CellsByColumns, a15Columns, cleanForOcr, cleanNumber, glyphSpans, isTypeToken, matchTech, pickReading, stripBorders, toPetslab,
+  A15_DERIVED, A15_EVENT, a15CellsByColumns, a15Columns, cleanForOcr, cleanNumber, glyphSpans, inferA15Columns, isTypeToken, matchTech, pickReading, stripBorders, toPetslab,
   type A15EventDetail, type A15FillReport, type A15Tech, type OcrBox, type OcrLine,
 } from "@/lib/a15"
 
@@ -16,6 +17,7 @@ type Row = {
   unit: string
   value: string // en la unidad de Petslab (editable)
   sure: boolean // las lecturas del OCR coinciden
+  unknown?: boolean // técnica que no está en la homologación (se puede homologar ahí mismo)
 }
 type Img = { id: number; url: string; name: string; status: "leyendo" | "listo" | "error"; sample?: string; count?: number }
 
@@ -85,20 +87,23 @@ function glyphCanvas(base: HTMLCanvasElement, x0: number, y0: number, w: number,
   return c
 }
 
-async function readScreenshot(file: Blob): Promise<{ rows: Row[]; sample?: string }> {
+async function readScreenshot(file: Blob, techs: A15Tech[]): Promise<{ rows: Row[]; sample?: string }> {
   const { text, digits, glyph, cellText } = await getWorkers()
   const img = await loadImage(file)
   const base = cleaned(img)
   const px = base.getContext("2d")!.getImageData(0, 0, base.width, base.height).data
   const gray = (x: number, y: number) => (x < 0 || y < 0 || x >= base.width || y >= base.height ? 255 : px[(y * base.width + x) * 4])
-  // Capturas pequeñas (tabla con letra chica) se agrandan más
-  const s1 = base.width < 500 ? 3 : 2
+  // Capturas pequeñas o medianas (letra de ~9 px) se agrandan más: el OCR pierde dígitos finos ("1") a x2
+  const s1 = base.width < 1100 ? 3 : 2
   const c1 = scaled(base, s1)
   const c2 = scaled(base, s1 * 1.5)
   const { data } = await text.recognize(c1)
   const lines = (data.lines ?? []) as unknown as OcrLine[]
   const rows: Row[] = []
   let sample: string | undefined
+  // Una técnica reconocida siempre sale (si no se leyó el número, vacía y en amarillo para digitarla)
+  const push = (tech: A15Tech, value: string | null, sure: boolean, unit: string) =>
+    rows.push({ tech, device: value ?? "", unit, value: value === null ? "" : toPetslab(tech, value, unit), sure: value !== null && sure && !(tech.max && Number(value) > tech.max) })
 
   // Valor de una celda: lectura de la línea + solo-números a 2 escalas + dígito por dígito, validadas con el conteo de
   // caracteres de la celda (lib/a15.ts: glyphSpans / pickReading)
@@ -128,21 +133,35 @@ async function readScreenshot(file: Blob): Promise<{ rows: Row[]; sample?: strin
     return pickReading(raws, g ? g.spans.length : null)
   }
 
-  const cols = a15Columns(lines)
+  // Columnas: por el encabezado (Técnica … Conc.) o, si la captura no lo trae, deducidas de las filas
+  const cols = a15Columns(lines) ?? inferA15Columns(lines, techs)
+  // Código de la muestra (ej. PIKIHUERTAS26): una sola palabra antes de la tabla
+  for (const l of lines) {
+    if (cols && l.bbox.y0 >= cols.headerY - 2) break
+    const ws = l.words.map(w => stripBorders(w.text)).filter(Boolean)
+    if (ws.length === 1 && /^[A-Z0-9_-]{4,}$/i.test(ws[0]) && /\d/.test(ws[0]) && !/^T[EÉ]CNICAS$/i.test(ws[0])) { sample = ws[0]; break }
+  }
   if (cols) {
-    // Con encabezado: el resultado es la columna "Conc." (puede haber una columna "Abs" antes) y la unidad la de "Unidades"
+    // El resultado es la columna "Conc." (puede haber una columna "Abs" antes) y la unidad la de "Unidades"
     for (const c of a15CellsByColumns(lines, cols, c1.height)) {
-      let tech = matchTech(c.techText)
+      let tech = matchTech(c.techText, techs)
+      let cellName = ""
       if (!tech) {
         const r = c.techRect
         const left = Math.max(0, r.x0), top = Math.max(0, r.y0)
         const t = await cellText.recognize(c1, { rectangle: { left, top, width: Math.min(c1.width, r.x1) - left, height: Math.min(c1.height, r.y1) - top } })
-        tech = matchTech(t.data.text.replace(/\s+/g, " "))
+        cellName = t.data.text.replace(/\s+/g, " ").trim()
+        tech = matchTech(cellName, techs)
       }
-      if (!tech) continue
       const { value, sure } = await readValue(c.value.text, c.value.bbox)
-      if (value === null) continue
-      rows.push({ tech, device: value, unit: c.unit, value: toPetslab(tech, value, c.unit), sure: sure && !(tech.max && Number(value) > tech.max) })
+      if (tech) push(tech, value, sure, c.unit)
+      else {
+        // No está en la homologación: sale para homologarla (nombre como lo leyó el OCR)
+        const name = (cellName || c.techText).replace(/[^A-Za-z0-9 /().-]/g, "").replace(/\s+/g, " ").trim().toUpperCase()
+        if (value !== null && name.replace(/[^A-Z]/g, "").length >= 2 && !rows.some(r => r.tech.name === name)) {
+          rows.push({ tech: { name, key: null, label: "Sin homologar" }, device: value ?? "", unit: c.unit, value: value ?? "", sure: false, unknown: true })
+        }
+      }
     }
   } else {
     for (const line of lines) {
@@ -150,17 +169,11 @@ async function readScreenshot(file: Blob): Promise<{ rows: Row[]; sample?: strin
       const ti = words.findIndex((w, i) => i > 0 && isTypeToken(w.text))
       // Sin columna TIPO: el valor es la primera palabra numérica después del nombre
       const vi = ti > 0 ? ti + 1 : words.findIndex((w, i) => i > 0 && cleanNumber(w.text) !== null)
-      if (vi <= 0 || !words[vi]) {
-        // Código de la muestra (ej. PIKIHUERTAS26): una sola palabra antes de la tabla
-        if (!sample && rows.length === 0 && words.length === 1 && /^[A-Z0-9_-]{4,}$/i.test(words[0].text) && !/^T[EÉ]CNICAS$/i.test(words[0].text)) sample = words[0].text
-        continue
-      }
-      const tech = matchTech(words.slice(0, ti > 0 ? ti : vi).map(w => w.text).join(" "))
+      if (vi <= 0 || !words[vi]) continue
+      const tech = matchTech(words.slice(0, ti > 0 ? ti : vi).map(w => w.text).join(" "), techs)
       if (!tech) continue
       const { value, sure } = await readValue(words[vi].text, words[vi].bbox)
-      if (value === null) continue
-      const unit = words[vi + 1]?.text ?? ""
-      rows.push({ tech, device: value, unit, value: toPetslab(tech, value, unit), sure: sure && !(tech.max && Number(value) > tech.max) })
+      push(tech, value, sure, words[vi + 1]?.text ?? "")
     }
   }
   URL.revokeObjectURL(img.src)
@@ -169,8 +182,12 @@ async function readScreenshot(file: Blob): Promise<{ rows: Row[]; sample?: strin
 
 let nextId = 1
 
-export default function A15Import() {
+// techs = homologación vigente (lib/a15Map.ts); params = parámetros de Petslab para homologar una técnica nueva
+export default function A15Import({ techs, params }: { techs: A15Tech[]; params: { key: string; label: string }[] }) {
   const [open, setOpen] = useState(false)
+  const techList = useRef(techs)
+  const [mapping, setMapping] = useState<Record<string, string>>({})
+  const [mapMsg, setMapMsg] = useState<string | null>(null)
   const [images, setImages] = useState<Img[]>([])
   const [rows, setRows] = useState<Row[]>([])
   const [report, setReport] = useState<A15FillReport[] | null>(null)
@@ -189,7 +206,7 @@ export default function A15Import() {
       // Una imagen a la vez (los lectores del OCR son compartidos)
       queue.current = queue.current.then(async () => {
         try {
-          const r = await readScreenshot(f)
+          const r = await readScreenshot(f, techList.current)
           setRows(prev => {
             const out = [...prev]
             for (const row of r.rows) {
@@ -227,9 +244,25 @@ export default function A15Import() {
   function fill() {
     const values: Record<string, string> = {}
     for (const r of rows) if (r.tech.key && cleanNumber(r.value) !== null) values[r.tech.key] = cleanNumber(r.value)!
+    // El equipo dio un parámetro que Petslab calcula (urea) y no el de origen (BUN): se pasa el de origen despejado
+    for (const d of A15_DERIVED) if (values[d.from] !== undefined && values[d.to] === undefined) values[d.to] = String(d.calc(Number(values[d.from])))
     const detail: A15EventDetail = { values, report: [] }
     window.dispatchEvent(new CustomEvent(A15_EVENT, { detail }))
     setReport(detail.report)
+  }
+
+  // Homologar una técnica que no estaba en la lista: se guarda para la próxima vez y la fila pasa a ese parámetro
+  async function homologate(name: string) {
+    const key = mapping[name]
+    if (!key) return setMapMsg("Elige el parámetro de Petslab.")
+    setMapMsg(null)
+    const res = await saveA15Tech({ name, key, gPerL: false, max: "" })
+    if (res.error) return setMapMsg(res.error)
+    const label = params.find(x => x.key === key)?.label.split(" — ")[0] ?? key
+    const tech: A15Tech = { name, key, label }
+    techList.current = [...techList.current.filter(t => t.name !== name), tech]
+    setRows(list => list.map(r => (r.tech.name === name ? { ...r, tech, unknown: false, sure: false } : r)))
+    setMapMsg(`Listo: ${name} queda homologada a ${label}. Revisa el valor y la unidad.`)
   }
 
   function clear() {
@@ -262,7 +295,8 @@ export default function A15Import() {
         <div>
           <p className="font-serif text-[17px] font-medium tracking-[-0.01em]">Resultados del A15</p>
           <p className="font-sans text-xs text-ink-2 mt-0.5">
-            Pega (Ctrl+V) o sube las capturas de &quot;Resultados muestra&quot;. Si la lista no cabe en una, toma varias bajando la barra.
+            Pega (Ctrl+V) o sube las capturas de &quot;Resultados muestra&quot;. Si la lista no cabe en una, toma varias bajando la barra.{" "}
+            <a href="/a15" target="_blank" className="text-salvia-700 underline">Ver homologación de nombres</a>
           </p>
         </div>
         <button type="button" onClick={() => { clear(); setOpen(false) }} className="font-mono text-[9px] tracking-[0.15em] uppercase px-3 py-1 border border-black/20 hover:bg-black/5">
@@ -320,10 +354,25 @@ export default function A15Import() {
                   {rows.map((r, i) => {
                     const done = doneFor(r.tech.key)
                     return (
-                      <tr key={r.tech.name} className={`border-t border-black/[0.05] ${r.tech.key ? "" : "opacity-50"}`}>
+                      <tr key={r.tech.name} className={`border-t border-black/[0.05] ${r.tech.key || r.unknown ? "" : "opacity-50"}`}>
                         <td className="py-1.5 pr-3 font-mono text-[10px]">{r.tech.name}</td>
                         <td className="py-1.5 pr-3 text-ink-2 whitespace-nowrap">{r.device} {r.unit}</td>
-                        <td className="py-1.5 pr-3">{r.tech.key ? r.tech.label : `${r.tech.label} (no se usa)`}</td>
+                        <td className="py-1.5 pr-3">
+                          {r.unknown ? (
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <select value={mapping[r.tech.name] ?? ""} onChange={e => setMapping(m => ({ ...m, [r.tech.name]: e.target.value }))}
+                                className="max-w-[220px] border border-amber-500 bg-amber-50 px-1.5 py-1 font-sans text-xs">
+                                <option value="">Sin homologar: elige…</option>
+                                {params.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
+                              </select>
+                              <button type="button" onClick={() => homologate(r.tech.name)}
+                                className="font-mono text-[8px] tracking-[0.12em] uppercase bg-salvia-700 text-bone px-2 py-1">Homologar</button>
+                            </span>
+                          ) : r.tech.key ? r.tech.label : `${r.tech.label} (no se usa)`}
+                          {r.tech.key && A15_DERIVED.some(d => d.from === r.tech.key) && !rows.some(o => o.tech.key === A15_DERIVED.find(d => d.from === r.tech.key)!.to) && (
+                            <span className="block text-[10px] text-ink-2">{A15_DERIVED.find(d => d.from === r.tech.key)!.note}</span>
+                          )}
+                        </td>
                         <td className="py-1.5 pr-3">
                           {r.tech.key && (
                             <input
@@ -347,6 +396,10 @@ export default function A15Import() {
                 </tbody>
               </table>
             </div>
+            {mapMsg && <p className="font-sans text-xs text-salvia-700">{mapMsg}</p>}
+            {rows.some(r => !r.sure && r.tech.key) && (
+              <p className="font-sans text-xs text-amber-800">Los valores en amarillo no se leyeron con certeza (o faltan): compáralos con la pantalla del equipo antes de pasarlos.</p>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"

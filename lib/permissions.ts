@@ -108,6 +108,7 @@ export const ROUTE_PERMISSIONS: [string, Permission][] = [
   ["/descuentos", "descuentos"],
   ["/lealtad", "descuentos"], // Club Pets & Lab (programa de lealtad)
   ["/rangos", "rangos"],
+  ["/a15", "resultados.editar"], // homologación de nombres del equipo de química A15
 ]
 
 export function routePermission(pathname: string): Permission | null {

@@ -40,6 +40,12 @@ export const A15_TECHS: A15Tech[] = [
 
 export const A15_KEYS = new Set(A15_TECHS.flatMap(t => (t.key ? [t.key] : [])))
 
+// Parámetros que Petslab CALCULA a partir de otro que sí se digita: si el equipo da el calculado y no el de origen, se pasa
+// el de origen despejado (la urea es BUN × 2,14 en Petslab; el A15 suele dar UREA UV y no BUN).
+export const A15_DERIVED: { from: string; to: string; calc: (v: number) => number; note: string }[] = [
+  { from: "urea", to: "nitrogeno_ureico_bun", calc: v => Math.round((v / 2.14) * 100) / 100, note: "se pasa como BUN = urea ÷ 2,14 (Petslab calcula la urea)" },
+]
+
 // Exámenes donde un mismo key NO es química de suero (ej. glucosa/albúmina del Citoquímico de Líquido)
 export const isA15Excluded = (examOrSection: string) => /citoqu|l[ií]quido|efusi|orina/i.test(examOrSection)
 
@@ -70,20 +76,35 @@ function lev(a: string, b: string) {
 }
 
 // Técnica del A15 que corresponde a un nombre leído (tolera errores del OCR y nombres cortados "ALBUMIN/GLOBULIN R...")
-export function matchTech(raw: string): A15Tech | null {
+// `techs` = homologación vigente (lib/a15Map.ts: la de la configuración; por defecto A15_TECHS). Si el OCR pegó basura de
+// las casillas antes del nombre ("4 ALT", "LES UREA UV"), se prueba también quitando palabras del inicio.
+export function matchTech(raw: string, techs: A15Tech[] = A15_TECHS): A15Tech | null {
+  const words = raw.trim().split(/\s+/).filter(Boolean)
+  let best: { t: A15Tech; d: number; len: number } | null = null
+  for (let i = 0; i < Math.max(1, words.length); i++) {
+    const r = matchOne(words.slice(i).join(" "), techs)
+    // Gana la coincidencia más exacta; a igual distancia, la que usa más del texto leído
+    if (r && (!best || r.d < best.d)) best = { ...r, len: words.length - i }
+  }
+  return best?.t ?? null
+}
+
+function matchOne(raw: string, techs: A15Tech[]): { t: A15Tech; d: number } | null {
   const name = compact(raw)
   if (name.length < 2) return null
   const truncated = /\.\.\.|…/.test(raw)
-  let best: { t: A15Tech; d: number } | null = null
-  for (const t of A15_TECHS) {
+  const scored = techs.map(t => {
     const full = compact(t.name)
     let d = lev(name, full)
     if ((truncated || name.length >= 8) && full.length > name.length) d = Math.min(d, lev(name, full.slice(0, name.length)) + (truncated ? 0 : 1))
-    if (!best || d < best.d || (d === best.d && full.length > compact(best.t.name).length)) best = { t, d }
-  }
+    return { t, d, len: full.length }
+  }).sort((a, b) => a.d - b.d || b.len - a.len)
+  const [best, second] = scored
   if (!best) return null
-  const allowed = name.length <= 4 ? 0 : Math.max(1, Math.floor(name.length * 0.3))
-  return best.d <= allowed ? best.t : null
+  if (best.d === 0) return best
+  // Nombres cortos (ALT, AST, GGT…): un error solo si no se confunde con otra técnica (aGT → GGT; nunca ALT ↔ AST)
+  if (name.length <= 4) return best.d === 1 && name.length >= 3 && (!second || second.d >= 2) ? best : null
+  return best.d <= Math.max(1, Math.floor(name.length * 0.3)) ? best : null
 }
 
 // "13,95" → "13.95"; null si no es un número
@@ -179,6 +200,38 @@ export function a15Columns(lines: OcrLine[]): A15Columns | null {
   return null
 }
 
+// Sin encabezado (la captura empieza en las filas): las columnas se deducen de las filas que tienen el tipo (SER…).
+// Si la mayoría trae dos números después del tipo, la pantalla tiene "Abs" y el resultado es el segundo ("Conc.").
+// La columna del nombre sale de las filas cuyo nombre sí se reconoció.
+export function inferA15Columns(lines: OcrLine[], techs: A15Tech[] = A15_TECHS): A15Columns | null {
+  const rows = lines.map(l => {
+    const words = l.words.map(w => ({ ...w, text: stripBorders(w.text) })).filter(w => w.text.trim())
+    const ti = words.findIndex((w, i) => i > 0 && isTypeToken(w.text))
+    if (ti <= 0) return null
+    return { l, ti, words, nums: words.slice(ti + 1).filter(w => cleanNumber(w.text) !== null) }
+  }).filter((r): r is NonNullable<typeof r> => !!r && r.nums.length > 0)
+  if (rows.length < 2) return null
+  const second = rows.filter(r => r.nums.length >= 2).length >= rows.length * 0.6
+  const chosen = rows.flatMap(r => (second ? r.nums[1] ?? [] : r.nums[0]))
+  const conc: [number, number] = [Math.min(...chosen.map(w => w.bbox.x0)) - 6, Math.max(...chosen.map(w => w.bbox.x1)) + 6]
+  // Nombre: palabras antes del tipo que forman una técnica reconocida (sin la basura de las casillas)
+  const nameBoxes: OcrBox[] = []
+  for (const r of rows) {
+    const before = r.words.slice(0, r.ti)
+    for (let i = 0; i < before.length; i++) {
+      if (matchOne(before.slice(i).map(w => w.text).join(" "), techs)) {
+        nameBoxes.push({ x0: before[i].bbox.x0, y0: 0, x1: before[before.length - 1].bbox.x1, y1: 0 })
+        break
+      }
+    }
+  }
+  if (nameBoxes.length < 2) return null
+  const typeX0 = Math.min(...rows.map(r => r.words[r.ti].bbox.x0))
+  const tech: [number, number] = [Math.min(...nameBoxes.map(b => b.x0)) - 10, Math.min(typeX0 - 4, Math.max(...nameBoxes.map(b => b.x1)) + 40)]
+  const width = conc[1] - conc[0]
+  return { headerY: Math.min(...rows.map(r => r.l.bbox.y0)) - 1, tech, conc, unit: [conc[1], conc[1] + Math.max(60, width * 1.5)] }
+}
+
 // Filas de datos debajo del encabezado: la que tenga un número en la columna Conc. Devuelve también el rectángulo de la
 // celda "Técnica" de esa fila (hasta la mitad del espacio con las filas vecinas) para leer el nombre aparte: hay nombres en
 // dos renglones (CALCIUM / ARSENAZO) que el OCR de la línea completa revuelve.
@@ -186,7 +239,9 @@ export function a15CellsByColumns(lines: OcrLine[], cols: A15Columns, imgHeight:
   const inside = (w: OcrWord, [a, b]: [number, number]) => cx(w.bbox) >= a && cx(w.bbox) < b
   const data = lines
     .filter(l => l.bbox.y0 >= cols.headerY - 2)
-    .map(l => ({ l, value: l.words.find(w => inside(w, cols.conc) && cleanNumber(stripBorders(w.text)) !== null) }))
+    // Cualquier palabra corta en la celda Conc. ("3H" o "Kl" por "31"): las otras lecturas del valor (solo dígitos, dígito
+    // por dígito) deciden el número
+    .map(l => ({ l, value: l.words.find(w => inside(w, cols.conc) && /^.{1,10}$/.test(stripBorders(w.text))) }))
     .filter((r): r is { l: OcrLine; value: OcrWord } => !!r.value)
   return data.map(({ l, value }, i) => {
     const prev = data[i - 1]?.l.bbox, next = data[i + 1]?.l.bbox
@@ -226,7 +281,12 @@ export function glyphSpans(gray: (x: number, y: number) => number, box: OcrBox):
     for (let y = top; y < bottom - 2; y++) for (let x = a; x <= b; x++) if (ink(x, y)) return false
     return true
   })
-  return spans.length ? { top, bottom, spans, dots } : null
+  if (!spans.length) return null
+  // Dos dígitos pegados (captura achicada: "31" sin espacio) parecen uno: un dígito nunca es más ancho que ~0,8 de su alto.
+  // En ese caso el conteo no sirve y no se usa (el valor queda para revisar).
+  const h = bottom - top + 1
+  if (spans.some(([a, b], i) => !dots[i] && b - a + 1 > h * 0.8)) return null
+  return { top, bottom, spans, dots }
 }
 // Caracteres (dígitos y separadores) de una lectura cruda del OCR
 export const charCount = (raw: string | null) => (raw ?? "").replace(/[^0-9.,-]/g, "").length

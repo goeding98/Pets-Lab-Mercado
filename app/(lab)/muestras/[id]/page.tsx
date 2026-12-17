@@ -21,7 +21,8 @@ import ExamTabs from "./ExamTabs"
 import A15Import from "./A15Import"
 import PartsReport from "./PartsReport"
 import { examParts, sectionPart } from "@/lib/reportParts"
-import { A15_KEYS, a15KeyOf, isA15Excluded } from "@/lib/a15"
+import { a15KeyOf, isA15Excluded } from "@/lib/a15"
+import { a15ParamOptions, getA15Techs } from "@/lib/a15Map"
 import DeleteOrderButton from "./DeleteOrderButton"
 import ArrivedButton from "./ArrivedButton"
 import DebtBanner from "@/components/DebtBanner"
@@ -86,7 +87,11 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
   // Corregir exámenes de la muestra (personal): catálogo disponible para la clínica de la orden
   const canChangeExams = can(session?.user.role, "muestras.crear")
   // Botón del equipo de química A15: si algún examen tiene parámetros que mide el equipo
-  const hasA15 = canEdit && order.exams.some(e => !isA15Excluded(e.template.name) && e.template.sections.some(s => !isA15Excluded(s.name) && s.fields.some(f => A15_KEYS.has(a15KeyOf(f.key) ?? ""))))
+  // Homologación vigente del A15 (lib/a15Map.ts: lista base + cambios guardados en /a15)
+  const a15Techs = canEdit ? await getA15Techs() : []
+  const a15Keys = new Set(a15Techs.flatMap(t => (t.key ? [t.key] : [])))
+  const hasA15 = canEdit && order.exams.some(e => !isA15Excluded(e.template.name) && e.template.sections.some(s => !isA15Excluded(s.name) && s.fields.some(f => a15Keys.has(a15KeyOf(f.key) ?? ""))))
+  const a15Params = hasA15 ? await a15ParamOptions() : []
   const catalog = canChangeExams
     ? await prisma.examTemplate.findMany({
         where: catalogWhere(order.clinicId),
@@ -254,7 +259,7 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
       {/* Exams */}
       <div className="space-y-6">
         <TrackOpenSample id={order.id} orderNumber={order.orderNumber} patientName={order.patientName} />
-        {hasA15 && <A15Import />}
+        {hasA15 && <A15Import techs={a15Techs.map(({ name, key, label, gPerL, max }) => ({ name, key, label, gPerL, max }))} params={a15Params} />}
         <ExamTabs
           orderId={order.id}
           tabs={order.exams.map(e => ({
