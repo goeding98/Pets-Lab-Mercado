@@ -1,6 +1,6 @@
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
-import { can, canManageCredit, canSeeBonos, canSeeCartera, canSeeCobros, canSeeFinance, homeFor, routePermission } from "@/lib/permissions"
+import { can, canManageCredit, canSeeBonos, canSeeCartera, canSeeCobros, canSeePipeline, canSeeFinance, homeFor, routePermission } from "@/lib/permissions"
 import { PORTAL_SESSION_COOKIE } from "@/lib/sessionCookies"
 
 export async function middleware(req: NextRequest) {
@@ -34,6 +34,13 @@ export async function middleware(req: NextRequest) {
   if (pathname === "/facturacion/siigo" || pathname.startsWith("/facturacion/siigo/")) {
     if (!token) return NextResponse.redirect(new URL("/login", req.url))
     if (!canSeeFinance(token.role, token.email)) return NextResponse.redirect(new URL("/facturacion", req.url))
+    return NextResponse.next()
+  }
+
+  // Pipeline comercial: comercial y ADMIN (lib/permissions.ts: canSeePipeline)
+  if (pathname === "/pipeline" || pathname.startsWith("/pipeline/")) {
+    if (!token) return NextResponse.redirect(new URL("/login", req.url))
+    if (!canSeePipeline(token.role)) return NextResponse.redirect(new URL(homeFor(token.role), req.url))
     return NextResponse.next()
   }
 
@@ -86,6 +93,7 @@ export const config = {
     "/credito/:path*",
     "/cartera/:path*",
     "/cobros/:path*",
+    "/pipeline/:path*",
     "/dia-a-dia/:path*",
     "/beneficio-mensajeros/:path*",
     "/jornada-mensajeros/:path*",

@@ -72,6 +72,11 @@ export function canSeeCobros(role: string | undefined | null, email: string | un
   return role === "ADMIN" || role === "STAFF" || canSeeCartera(role, email)
 }
 
+// Pipeline comercial (/pipeline): el comercial y el equipo directivo (ADMIN)
+export function canSeePipeline(role: string | undefined | null): boolean {
+  return role === "ADMIN" || role === "COMERCIAL"
+}
+
 // Beneficio de los mensajeros (/beneficio-mensajeros, pago mensual de los $1.500 por paquete): Michel, Guillermo y Comercial
 export function canSeeBonos(role: string | undefined | null, email: string | undefined | null): boolean {
   return role === "COMERCIAL" || canSeeFinance(role, email)

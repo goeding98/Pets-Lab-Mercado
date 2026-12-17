@@ -402,6 +402,14 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   cobrar" de Finanzas. Por cliente: WhatsApp con el resumen ya escrito (`receivableMessage`), copiar mensaje y el estado
   de cuenta público `/cuenta/<token>` (token kind "c" de `lib/shareLink.ts`, id = clinicId, 60 días, sin sesión, saldo del
   día en que se abre, con los datos de pago de `lib/paymentInfo.ts`). `/r/<token>` rechaza el kind "c".
+- Pipeline comercial (`app/(lab)/pipeline/`, `lib/pipeline.ts`, `actions/pipeline.ts`, modelo `PipelineLead`; `canSeePipeline` =
+  ADMIN y COMERCIAL, en middleware y menú): mismo formato que `Pipeline_Pets_and_Lab.xlsx` (G:\Shared drives\Pets Lab\Comercial,
+  copia en `lib/templates/`): datos de la clínica / oportunidad / seguimiento / notas; etapas "1. Prospecto"…"8. Perdido" con su
+  probabilidad, canales y orígenes en `lib/pipeline.ts`. Probabilidad, valor ponderado, días sin contacto y estado de seguimiento
+  se calculan (`computed`, mismas reglas que el Excel). `ensureClientLeads` agrega sola cada clínica actual (sin Pets & Pets) con
+  sus datos y la pasa a "7. Ganado" al enviar su primera muestra (salvo "8. Perdido"). Vista Resumen = hoja Resumen. "Descargar
+  Excel" (`/pipeline/excel`) llena la plantilla (filas 5–504) conservando listas, colores y fórmulas (`outputFileTracingIncludes`
+  en next.config.js). Los 30 prospectos del Excel se cargaron con `scripts/pipeline-inicial.ts` (8 se unieron a clientes).
 - Dashboard financiero (`app/(lab)/finanzas/`, `lib/finance.ts`, CSV en `/finanzas/csv`): solo Michel y Guillermo
   (`lib/permissions.ts: FINANCE_EMAILS` + `canSeeFinance`, revisado en middleware, menú y página; Marcelo es ADMIN
   pero no lo ve). Venta = precio neto de Caja el día que se registra la muestra (Bogotá); recaudado = `amountPaid`

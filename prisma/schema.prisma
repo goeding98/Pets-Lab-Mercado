@@ -8,19 +8,19 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      String   @default("STAFF") // ADMIN | STAFF | CLINIC
-  clinicId  String?
-  clinic    Clinic?  @relation(fields: [clinicId], references: [id])
-  orders    Order[]  @relation("ProcessedBy")
-  visits    RouteVisit[]
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  password      String
+  role          String         @default("STAFF") // ADMIN | STAFF | CLINIC
+  clinicId      String?
+  clinic        Clinic?        @relation(fields: [clinicId], references: [id])
+  orders        Order[]        @relation("ProcessedBy")
+  visits        RouteVisit[]
   bonusPayments BonusPayment[]
   workEvents    WorkEvent[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 }
 
 // Jornada del mensajero (Día a día → /jornada-mensajeros, lib/jornada.ts): cada toque de Comenzar / Tomar descanso /
@@ -55,58 +55,59 @@ model BonusPayment {
 // result = "LAB" al entregar en el laboratorio (cierra la vuelta). `unscheduled` = paquete NO agendado (la clínica no
 // había pedido recogida): da el beneficio por paquete al mensajero.
 model RouteVisit {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day         String // AAAA-MM-DD, hora de Colombia
-  vuelta      Int
-  color       String // Rojo | Azul | Morado | Verde (lib/messengerRoutes.ts: MENSAJEROS)
-  clinicId    String?
-  branchId    String?
-  name        String // nombre de la parada cuando se visitó
-  result      String // MUESTRAS | SIN_MUESTRAS | ESPERA | PEDIDO | NO_LISTA | LAB
-  unscheduled Boolean  @default(false)
-  orderIds    String[]
-  pickupId    String? // pedido del Portal Vet de esa parada (lib/pickups.ts), si lo había
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          String // AAAA-MM-DD, hora de Colombia
+  vuelta       Int
+  color        String // Rojo | Azul | Morado | Verde (lib/messengerRoutes.ts: MENSAJEROS)
+  clinicId     String?
+  branchId     String?
+  name         String // nombre de la parada cuando se visitó
+  result       String // MUESTRAS | SIN_MUESTRAS | ESPERA | PEDIDO | NO_LISTA | LAB
+  unscheduled  Boolean   @default(false)
+  orderIds     String[]
+  pickupId     String? // pedido del Portal Vet de esa parada (lib/pickups.ts), si lo había
   // "Devolverse": el mensajero reabrió esta parada (ya no cuenta como hecha ni para el beneficio) y por qué
   reopenedAt   DateTime?
   reopenReason String?
-  createdAt   DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   @@index([day, userId])
 }
 
 model Clinic {
-  id             String           @id @default(cuid())
-  name           String
-  nit            String?
-  address        String?
-  phone          String?
-  email          String?
-  billingEmail   String? // correo de facturación (Siigo); por defecto el mismo correo de la clínica
-  contactName    String? // persona de contacto (registro desde el Portal Vet)
-  neighborhood   String? // barrio
-  city           String?
-  noCharge       Boolean          @default(false) // cliente sin cobro (Pets & Pets): sus resultados nunca se retienen por pago
+  id               String           @id @default(cuid())
+  name             String
+  nit              String?
+  address          String?
+  phone            String?
+  email            String?
+  billingEmail     String? // correo de facturación (Siigo); por defecto el mismo correo de la clínica
+  contactName      String? // persona de contacto (registro desde el Portal Vet)
+  neighborhood     String? // barrio
+  city             String?
+  noCharge         Boolean          @default(false) // cliente sin cobro (Pets & Pets): sus resultados nunca se retienen por pago
   // Marca de la clínica en sus reportes (lib/brandColors.ts, components/ClinicLogoPicker.tsx): logo PNG en Blob privado y
   // colores detectados del logo (hex). Sin logo, el reporte sale con el diseño de Pets & Lab.
-  logoUrl        String?
-  brandPrimary   String?
-  brandAccent    String?
+  logoUrl          String?
+  brandPrimary     String?
+  brandAccent      String?
   // "Plataforma de promoción" (lib/pickups.ts): la activa el comercial al socializarla con la clínica. Con ella pide
   // recogidas con garantía (1 h 30, 50 % si es tarde) y sus pedidos llegan al Día a día de los mensajeros.
-  pickupsEnabled   Boolean   @default(false)
+  pickupsEnabled   Boolean          @default(false)
   pickupsEnabledAt DateTime?
   pickupsEnabledBy String?
-  users          User[]
-  orders         Order[]
-  branches       ClinicBranch[]
-  customExams    ExamTemplate[]   @relation("CustomExamClients") // exámenes personalizados para esta clínica
-  discounts      ClinicDiscount[]
-  creditLine     CreditLine?
-  creditPayments CreditPayment[]
-  pickups        Pickup[]
-  createdAt      DateTime         @default(now())
+  users            User[]
+  orders           Order[]
+  branches         ClinicBranch[]
+  customExams      ExamTemplate[]   @relation("CustomExamClients") // exámenes personalizados para esta clínica
+  discounts        ClinicDiscount[]
+  creditLine       CreditLine?
+  creditPayments   CreditPayment[]
+  pickups          Pickup[]
+  pipelineLead     PipelineLead?
+  createdAt        DateTime         @default(now())
 }
 
 // Sede de una clínica (misma cuenta/NIT, distinta dirección). Cada orden puede ir a una sede.
@@ -128,45 +129,45 @@ model ClinicBranch {
 }
 
 model Order {
-  id             String        @id @default(cuid())
-  orderNumber    String        @unique
-  patientName    String
-  species        String // Canino | Felino | Otro
-  breed          String?
-  age            String?
-  sex            String? // M | H | ND
-  ownerName      String?
-  clinicId       String?
-  clinic         Clinic?       @relation(fields: [clinicId], references: [id])
-  branchId       String?
-  branch         ClinicBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  requestingVet  String?
-  processedById  String?
-  processedBy    User?         @relation("ProcessedBy", fields: [processedById], references: [id])
-  status         String        @default("RECIBIDA") // SOLICITADA (desde el portal, aún sin recibir) | RECIBIDA | EN_PROCESO | COMPLETADA
-  source         String        @default("LAB") // LAB (registrada por el staff) | PORTAL (solicitada por la clínica)
+  id               String        @id @default(cuid())
+  orderNumber      String        @unique
+  patientName      String
+  species          String // Canino | Felino | Otro
+  breed            String?
+  age              String?
+  sex              String? // M | H | ND
+  ownerName        String?
+  clinicId         String?
+  clinic           Clinic?       @relation(fields: [clinicId], references: [id])
+  branchId         String?
+  branch           ClinicBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  requestingVet    String?
+  processedById    String?
+  processedBy      User?         @relation("ProcessedBy", fields: [processedById], references: [id])
+  status           String        @default("RECIBIDA") // SOLICITADA (desde el portal, aún sin recibir) | RECIBIDA | EN_PROCESO | COMPLETADA
+  source           String        @default("LAB") // LAB (registrada por el staff) | PORTAL (solicitada por la clínica)
   // Facturación (/facturacion): la contadora marca la orden como facturada con su número de factura
-  invoiceNumber  String?
-  invoicedAt     DateTime?
-  invoicedByName String?
+  invoiceNumber    String?
+  invoicedAt       DateTime?
+  invoicedByName   String?
   // Venta a crédito (/credito, lib/credit.ts): plazo en días (15 | 30) copiado de la línea de crédito al elegir "Crédito";
   // null = de contado. Vence (fecha de la factura o de registro) + creditDays.
-  creditDays     Int?
-  notes          String?
+  creditDays       Int?
+  notes            String?
   // Recogida pedida por la clínica en el Portal Vet (lib/pickups.ts): varias órdenes van en la misma visita
-  pickupId       String?
-  pickup         Pickup?       @relation(fields: [pickupId], references: [id], onDelete: SetNull)
+  pickupId         String?
+  pickup           Pickup?       @relation(fields: [pickupId], references: [id], onDelete: SetNull)
   // Muestra "en camino" (lib/transit.ts): la registró un mensajero en la calle y todavía no llega físicamente al
   // laboratorio. Sale en la alerta roja hasta que Marcelo o Steffany marcan "Llegó" (arrivedAt / arrivedByName).
-  inTransit      Boolean       @default(false)
-  arrivedAt      DateTime?
-  arrivedByName  String?
+  inTransit        Boolean       @default(false)
+  arrivedAt        DateTime?
+  arrivedByName    String?
   // Ventana de 1 día (lib/payWindow.ts): el lab o el comercial liberó el resultado sin pago; queda como deuda del cliente
-  releasedUnpaidAt  DateTime?
-  releasedUnpaidBy  String?
-  exams          OrderExam[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  releasedUnpaidAt DateTime?
+  releasedUnpaidBy String?
+  exams            OrderExam[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 }
 
 // Recogida pedida por una clínica desde el Portal Vet (lib/pickups.ts). Garantía: se recoge antes de `deadline`
@@ -441,4 +442,34 @@ model SiigoReceipt {
 
   @@index([invoiceName])
   @@index([status])
+}
+
+// Pipeline comercial (/pipeline: Comercial y ADMIN, lib/pipeline.ts). Mismo formato que Pipeline_Pets_and_Lab.xlsx (carpeta
+// Comercial). Los clientes actuales tienen clinicId (se agregan solos); los prospectos no. Fechas AAAA-MM-DD (Colombia).
+// Probabilidad, valor ponderado, días sin contacto y estado de seguimiento se calculan, no se guardan.
+model PipelineLead {
+  id                 String   @id @default(cuid())
+  clinicId           String?  @unique
+  clinic             Clinic?  @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+  name               String
+  city               String?
+  address            String?
+  contactName        String?
+  contactRole        String?
+  phone              String?
+  email              String?
+  stage              String? // "1. Prospecto" … "8. Perdido" (lib/pipeline.ts: STAGES)
+  examsPerMonth      Int?
+  monthlyValue       Float?
+  currentLab         String?
+  leadSource         String?
+  lastContactDate    String?
+  lastContactChannel String?
+  lastContactDetail  String?
+  nextAction         String?
+  nextActionDate     String?
+  comments           String?
+  updatedByName      String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }
