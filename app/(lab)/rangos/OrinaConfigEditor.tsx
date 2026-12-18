@@ -4,7 +4,7 @@ import { saveOrinaConfig } from "@/actions/ranges"
 import { CAT_PARAMS, NUM_PARAMS, PARAM_LABEL, PARAM_OPTIONS, type OrinaConfig, type Species } from "@/lib/orina"
 
 // Valores de referencia del Parcial de Orina por especie (texto que sale en el PDF + qué resultados
-// son normales / mínimos y máximos, para la negrita) y cortes del UPC. Se guardan en LabSetting.
+// son normales / mínimos y máximos, para la negrita). Se guardan en LabSetting.
 const input = "border border-black/20 bg-white px-2 py-1 text-xs font-mono w-full focus:outline-salvia-700"
 const th = "font-mono text-[8px] tracking-[0.15em] text-salvia-700 uppercase pb-1 pr-3 text-left"
 const SPECIES: { key: Species; label: string }[] = [{ key: "canino", label: "Canino" }, { key: "felino", label: "Felino" }]
@@ -22,11 +22,6 @@ export default function OrinaConfigEditor({ initial }: { initial: OrinaConfig })
     setMsg(null)
     setCfg(c => ({ ...c, ref: { ...c.ref, [sp]: { ...c.ref[sp], [param]: { ...c.ref[sp][param as keyof typeof refs], ...patch } } } }))
   }
-  const setUpc = (k: "limitrofe" | "proteinurico", v: string) => {
-    setMsg(null)
-    setCfg(c => ({ ...c, upc: { ...c.upc, [sp]: { ...c.upc[sp], [k]: Number(v.replace(",", ".")) } } }))
-  }
-
   function save() {
     startTransition(async () => {
       try {
@@ -90,17 +85,6 @@ export default function OrinaConfigEditor({ initial }: { initial: OrinaConfig })
             ))}
           </tbody>
         </table>
-      </div>
-
-      <div className="mt-4">
-        <p className="font-mono text-[8px] tracking-[0.18em] text-salvia-700 uppercase mb-1">Cortes del UPC ({sp})</p>
-        <div className="flex flex-wrap items-center gap-2 font-sans text-xs text-ink">
-          No proteinúrico {"<"}
-          <input type="number" step="0.01" value={cfg.upc[sp].limitrofe} onChange={e => setUpc("limitrofe", e.target.value)} className={`${input} w-20`} />
-          · Limítrofe hasta
-          <input type="number" step="0.01" value={cfg.upc[sp].proteinurico} onChange={e => setUpc("proteinurico", e.target.value)} className={`${input} w-20`} />
-          · Proteinúrico por encima
-        </div>
       </div>
 
       <div className="flex items-center gap-3 mt-4">

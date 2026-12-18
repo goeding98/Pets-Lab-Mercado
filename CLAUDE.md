@@ -288,9 +288,9 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   perfiles Renal Completo, Diabético, Geriátrico e Integral (`scripts/orina-estructurado.ts`). Método
   de recolección y tirilla obligatorios. Las listas son sugerencias: se puede digitar otro valor
   (`FreeSelect` de `CoproForm.tsx`; `readOrina` acepta cualquier texto). Referencias por especie (texto + qué es normal / mín-máx, que
-  define la negrita) y cortes del UPC en `LabSetting` "orina" (`lib/settings.ts: getOrinaConfig`),
-  editables en /rangos; no fijarlos en el código. UPC = proteína (tirilla, o medida aparte) /
-  creatinina urinaria. Reactivos = items de Inventario con lote y vencimiento; con lote vencido no se
+  define la negrita) en `LabSetting` "orina" (`lib/settings.ts: getOrinaConfig`), editables en /rangos; no fijarlos
+  en el código. El ratio proteína/creatinina (UPC) se quitó del examen (18/12/2026): no sale en el formulario, el PDF ni
+  /rangos (`upcValue` y los cortes quedan en `lib/orina.ts` sin usar). Reactivos = items de Inventario con lote y vencimiento; con lote vencido no se
   valida (chequeo en cliente y en `saveExamResults`, con los datos del inventario).
 - PCR (área "PCR", `scripts/agregar-pcr.ts`, lista de precios PCR 2026: paneles felino/canino y pruebas individuales): los
   procesa un laboratorio externo; cada examen tiene solo la sección de texto "Resultado PCR" (un campo "Resultado") y se

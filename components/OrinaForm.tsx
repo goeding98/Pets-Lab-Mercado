@@ -2,7 +2,7 @@
 import {
   ANILLO_HELLER, ASPECTO, BACTERIAS_GRADO, BACTERIAS_TIPO, BACTERIAS_UBICACION, CANTIDAD_SEDIMENTO, CILINDROS,
   COLOR_ORINA, CRISTALES, CRUCES, HELLER, LEYENDA_BACTERIAS, METODO_RECOLECCION, NOTA_ORINA, OLOR, POR_CAMPO,
-  PROTEINAS, TIRA, densidadError, isAbnormal, loteVencido, phOrinaError, speciesKey, upcInterpretacion, upcValue,
+  PROTEINAS, TIRA, densidadError, isAbnormal, loteVencido, phOrinaError, speciesKey,
   type CatParam, type NumParam, type OrinaConfig, type OrinaData, type Reactivo,
 } from "@/lib/orina"
 import { FreeSelect, Select, heading, input, label } from "./CoproForm"
@@ -44,7 +44,6 @@ export default function OrinaForm({
   const setSed = <K extends keyof OrinaData["sedimento"]>(k: K, v: OrinaData["sedimento"][K]) => set("sedimento", { ...sed, [k]: v })
   const sp = speciesKey(species)
   const refs = config.ref[sp]
-  const upc = upcValue(value)
   const vencido = loteVencido(value.reactivo)
 
   const tiraSelect = (k: "glucosa" | "bilirrubina" | "cetonas" | "sangre" | "nitritos" | "leucocitos") => (
@@ -160,18 +159,6 @@ export default function OrinaForm({
           <div>
             <span className={label}>Anillo de Héller (bilirrubina)</span>
             <FreeSelect value={value.anilloHeller} options={ANILLO_HELLER} onChange={v => set("anilloHeller", v)} disabled={locked} />
-          </div>
-          <div className="sm:col-span-2 border border-black/10 bg-white px-3 py-2.5">
-            <span className={label}>Ratio proteína / creatinina (UPC)</span>
-            <p className="font-sans text-sm text-ink">
-              {upc === null
-                ? <span className="text-ink-2 text-xs">Se calcula al tener proteínas y creatinina urinaria.</span>
-                : <><strong>{upc.toFixed(2)}</strong> · {upcInterpretacion(upc, config.upc[sp])}</>}
-            </p>
-            <div className="mt-2 max-w-xs">
-              <span className={label}>Proteína urinaria por otro método (mg/dL, opcional)</span>
-              <input type="number" step="any" min={0} value={value.proteinaMgDl} onChange={e => set("proteinaMgDl", e.target.value)} disabled={locked} placeholder="Si se deja vacío, sale de la tirilla" className={input} />
-            </div>
           </div>
         </div>
       </div>

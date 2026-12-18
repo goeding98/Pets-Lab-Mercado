@@ -23,7 +23,7 @@ import {
 import { formatLongDateTime } from "@/lib/dates"
 import {
   colorOrinaLabel, densidadLabel, isAbnormal, isOrinaSection, LEYENDA_BACTERIAS, METODOS_DEFAULT, NOTA_ORINA,
-  ORINA_CONFIG_DEFAULT, PARAM_LABEL, phOrinaLabel, readOrina, speciesKey, upcInterpretacion, upcValue,
+  ORINA_CONFIG_DEFAULT, PARAM_LABEL, phOrinaLabel, readOrina, speciesKey,
   type CatParam, type NumParam, type OrinaConfig, type OrinaData,
 } from "@/lib/orina"
 
@@ -333,9 +333,6 @@ function OrinaPdf({ d, species, config, lead, st }: { d: OrinaData; species: str
   const refs = config.ref[sp]
   const row = (p: CatParam | NumParam, value: string, shown = value) =>
     ({ label: PARAM_LABEL[p], value: shown, ref: refs[p].texto, abnormal: isAbnormal(p, value, refs) })
-  const upc = upcValue(d)
-  const cut = config.upc[sp]
-  const upcInterp = upc === null ? null : upcInterpretacion(upc, cut)
   const s = d.sedimento
   const bacterias = s.bacterias.grado === "Negativo"
     ? "Negativo"
@@ -401,17 +398,6 @@ function OrinaPdf({ d, species, config, lead, st }: { d: OrinaData; species: str
           </PairCell>
           <PairCell s={st} title="Anillo de Héller (bilirrubina)">
             <Text style={d.anilloHeller !== "Negativo" ? [copro.cellValue, bold] : copro.cellValue}>{d.anilloHeller}</Text>
-          </PairCell>
-        </View>
-        <View style={copro.pairRow}>
-          <PairCell s={st} title="Ratio proteína / creatinina (UPC)">
-            <Text style={copro.cellValue}>
-              {upc === null ? "—" : <Text style={upcInterp !== "No proteinúrico" ? bold : {}}>{upc.toFixed(2)} · {upcInterp}</Text>}
-            </Text>
-            <Text style={[copro.cellLabel, { textTransform: "none", marginTop: 2 }]}>
-              {species === "Felino" ? "Felino" : "Canino"}: {"<"}{cut.limitrofe} no proteinúrico · {cut.limitrofe}–{cut.proteinurico} limítrofe · {">"}{cut.proteinurico} proteinúrico
-              {d.proteinaMgDl.trim() ? " · proteína urinaria medida por otro método" : ""}
-            </Text>
           </PairCell>
         </View>
       </View>

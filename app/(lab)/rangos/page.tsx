@@ -98,7 +98,7 @@ export default async function RangosPage() {
       {/* El Parcial de Orina tiene resultado estructurado: sus referencias van en una configuración aparte */}
       <details className="border border-black/10 bg-white mb-8 group">
         <summary className="cursor-pointer list-none px-4 py-3 flex items-center justify-between">
-          <span className="font-sans text-sm font-medium text-ink">Parcial de Orina — referencias por especie y UPC</span>
+          <span className="font-sans text-sm font-medium text-ink">Parcial de Orina — referencias por especie</span>
           <span className="font-mono text-[8px] tracking-[0.15em] uppercase text-ink-2 group-open:hidden">Editar ›</span>
         </summary>
         <OrinaConfigEditor initial={await getOrinaConfig()} />
