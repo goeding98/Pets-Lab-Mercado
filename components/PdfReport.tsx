@@ -184,8 +184,8 @@ export type OrderData = {
   }[]
 }
 
-// Segunda firma del reporte (debajo de la del director). Va por fecha para no cambiar la firma de reportes ya emitidos:
-// lo completado antes del 2/12/2026 lo firmó Anderson Angulo; desde ese día, la MVZ Steffany Neiva Barrera.
+// Firmas del reporte por fecha, para no cambiar la firma de reportes ya emitidos: lo completado antes del 2/12/2026
+// lo firmaron el director (Marcelo Valencia) y Anderson Angulo; desde ese día, solo la MVZ Steffany Neiva Barrera.
 const CAMBIO_FIRMA = new Date("2026-12-02T00:00:00-05:00")
 function segundaFirma(order: Pick<OrderData, "createdAt" | "exams">) {
   const done = order.exams.map(e => e.completedAt?.getTime() ?? 0)
@@ -761,40 +761,45 @@ export function PdfReport({ order, brand }: { order: OrderData; brand?: PdfBrand
             * Valor fuera del rango de referencia: <Text style={{ color: RANGE_COLORS.low }}>azul = bajo</Text>, <Text style={{ color: RANGE_COLORS.high }}>rojo = alto</Text>.
           </Text>
 
-          {/* Firmas (van en todos los reportes, siempre juntas): director de laboratorio y microbiólogo */}
+          {/* Firmas. Por fecha (segundaFirma) para no cambiar reportes ya emitidos: antes del 2/12/2026 = director
+              (Dr. Marcelo Valencia) + Anderson Angulo; desde entonces, solo la Dra. Steffany Neiva Barrera. */}
           <View wrap={false}>
-          <View style={styles.signBlock}>
-            <View style={styles.signText}>
-              <Text style={styles.signRole}>Director de Laboratorio</Text>
-              <Text style={styles.signName}>Dr. Marcelo Valencia Vargas</Text>
-              <Text style={styles.signDetail}>Universidad de Caldas - M.V.Z</Text>
-              <Text style={styles.signDetail}>Especialista en Laboratorio Clínico Veterinario - U.D.C.A</Text>
-              <Text style={styles.signDetail}>M.P. 37708</Text>
-            </View>
-            <View style={styles.signSignature}>
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image src={SIGNATURE} style={styles.signImage} />
-              <View style={styles.signLine} />
-            </View>
-          </View>
           {segundaFirma(order) === "ANDERSON" ? (
-            <View style={styles.signBlock2}>
-              <View style={styles.signText}>
-                <Text style={styles.signName}>Anderson Yemin Angulo Valencia</Text>
-                <Text style={styles.signDetail}>Microbiólogo</Text>
-                <Text style={styles.signDetail}>Universidad Santiago de Cali</Text>
+            <>
+              <View style={styles.signBlock}>
+                <View style={styles.signText}>
+                  <Text style={styles.signRole}>Director de Laboratorio</Text>
+                  <Text style={styles.signName}>Dr. Marcelo Valencia Vargas</Text>
+                  <Text style={styles.signDetail}>Universidad de Caldas - M.V.Z</Text>
+                  <Text style={styles.signDetail}>Especialista en Laboratorio Clínico Veterinario - U.D.C.A</Text>
+                  <Text style={styles.signDetail}>M.P. 37708</Text>
+                </View>
+                <View style={styles.signSignature}>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                  <Image src={SIGNATURE} style={styles.signImage} />
+                  <View style={styles.signLine} />
+                </View>
               </View>
-              <View style={styles.signSignature}>
-                {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                <Image src={SIGNATURE_ANDERSON} style={styles.signImageWide} />
-                <View style={styles.signLine} />
+              <View style={styles.signBlock2}>
+                <View style={styles.signText}>
+                  <Text style={styles.signName}>Anderson Yemin Angulo Valencia</Text>
+                  <Text style={styles.signDetail}>Microbiólogo</Text>
+                  <Text style={styles.signDetail}>Universidad Santiago de Cali</Text>
+                </View>
+                <View style={styles.signSignature}>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                  <Image src={SIGNATURE_ANDERSON} style={styles.signImageWide} />
+                  <View style={styles.signLine} />
+                </View>
               </View>
-            </View>
+            </>
           ) : (
-            <View style={styles.signBlock2}>
+            <View style={styles.signBlock}>
               <View style={styles.signText}>
-                <Text style={styles.signName}>Steffany Neiva Barrera</Text>
+                <Text style={styles.signName}>Dra. Steffany Neiva Barrera</Text>
                 <Text style={styles.signDetail}>M.V.Z - Médica Veterinaria Zootecnista</Text>
+                <Text style={styles.signDetail}>Especialista en Laboratorio Clínico Veterinario</Text>
+                <Text style={styles.signDetail}>T.P. 51123</Text>
               </View>
               <View style={styles.signSignature}>
                 {/* eslint-disable-next-line jsx-a11y/alt-text */}

@@ -314,12 +314,12 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   sirve por `api/photos/[photoId]`). Se pueden editar aunque el examen esté completado. El
   navegador comprime las fotos a JPEG ≤1600 px antes de subirlas (límite de 4.5 MB de Vercel).
   Salen en el PDF debajo de los resultados, también para exámenes resueltos con PDF subido.
-  El PDF cierra siempre con la firma del Director de Laboratorio (Dr. Marcelo Valencia Vargas,
-  imagen `public/firma-marcelo-valencia.png`, en `components/PdfReport.tsx`), no la de quien procesó; debajo
-  va una segunda firma según la fecha (`segundaFirma`, `CAMBIO_FIRMA` = 2/12/2026, la más reciente entre el registro y
-  el `completedAt` de sus exámenes): antes, el microbiólogo Anderson Yemin Angulo Valencia
-  (`public/firma-anderson-angulo.png`, ya no trabaja: usuario INACTIVO); desde esa fecha, la MVZ Steffany Neiva Barrera
-  (`public/firma-steffany-neiva.png`). Así los reportes ya emitidos no cambian de firma al volver a abrirse.
+  El PDF cierra con las firmas según la fecha (`components/PdfReport.tsx: segundaFirma`, `CAMBIO_FIRMA` = 2/12/2026, la más
+  reciente entre el registro y el `completedAt` de sus exámenes), no la de quien procesó: antes de esa fecha, el Director de
+  Laboratorio Dr. Marcelo Valencia Vargas (`public/firma-marcelo-valencia.png`) + el microbiólogo Anderson Yemin Angulo
+  Valencia (`public/firma-anderson-angulo.png`, ya no trabaja: usuario INACTIVO); desde esa fecha, SOLO la Dra. Steffany
+  Neiva Barrera (M.V.Z, Especialista en Laboratorio Clínico Veterinario, T.P. 51123, `public/firma-steffany-neiva.png`;
+  pedido de Michel 18/12/2026: se quitó la de Marcelo). Así los reportes de antes del cambio no cambian de firma.
   El PDF usa Helvetica: no admite caracteres como "▲", "⁶", "₂", "≥" — usar ASCII/Latin-1 en
   nombres, unidades y rangos.
 - Caja (`app/(lab)/caja/`, `actions/billing.ts`, `lib/billing.ts`): cada `OrderExam` tiene
