@@ -1,4 +1,5 @@
 "use server"
+import { undoBalanceUses } from "@/lib/clinicBalance"
 import { revalidatePath } from "next/cache"
 import { getServerSession } from "next-auth"
 import { del } from "@vercel/blob"
@@ -42,6 +43,9 @@ export async function deleteOrder(orderId: string, reason: string): Promise<{ er
       results: e.results.map(r => ({ parametro: r.field.name, valor: r.value, fueraDeRango: r.flagged })),
     })),
   }))
+
+  // Si se pagó con saldo a favor, esa plata vuelve al saldo del cliente
+  await undoBalanceUses(orderId, false)
 
   await prisma.$transaction([
     prisma.deletedOrder.create({

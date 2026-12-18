@@ -43,6 +43,9 @@ export default async function EstadoDeCuentaPage({ params }: { params: { token: 
             <p className="font-sans text-xs text-ink-2">Corte al {fmtDay(today)}</p>
             <p className="font-mono text-[9px] tracking-[0.18em] uppercase text-ink-2 mt-3">Total pendiente</p>
             <p className="font-serif text-[30px] font-medium text-ink leading-tight">{formatCOP(c?.total ?? 0)}</p>
+            {!!c?.favor && (
+              <p className="font-sans text-xs text-ink mt-1">Saldo a favor: <strong>{formatCOP(c.favor)}</strong> · por pagar {formatCOP(Math.max(0, c.total - c.favor))}</p>
+            )}
             <div className="print:hidden mt-2"><PrintButton /></div>
           </div>
         </header>

@@ -11,6 +11,10 @@ import ClinicLogoPicker from "@/components/ClinicLogoPicker"
 import PlatformToggle from "./PlatformToggle"
 import { can, canManageCredit, canSeeCartera } from "@/lib/permissions"
 import CreditSummary from "./CreditSummary"
+import ClinicBalancePanel, { type BalanceMoveRow } from "./ClinicBalancePanel"
+import { KIND_LABEL } from "@/lib/clinicBalance"
+import ApplyBalance from "../../cobros/ApplyBalance"
+import { getReceivables } from "@/lib/receivables"
 import { isInternalPortalEmail } from "@/lib/portalAccount"
 
 export const metadata: Metadata = { title: "Editar clínica" }
@@ -27,6 +31,16 @@ export default async function EditarClinicaPage({ params }: { params: { id: stri
   const { branches, users, ...clinicData } = clinic
   const session = await getServerSession(authOptions)
   // Cuentas antiguas sin correo entran con el nombre de la clínica
+  // Saldo a favor (lib/clinicBalance.ts)
+  const balanceMoves = await prisma.clinicBalanceMove.findMany({ where: { clinicId: clinic.id }, orderBy: { createdAt: "desc" }, take: 200 })
+  const balance = Math.round(balanceMoves.length === 200
+    ? ((await prisma.clinicBalanceMove.aggregate({ where: { clinicId: clinic.id }, _sum: { amount: true } }))._sum.amount ?? 0)
+    : balanceMoves.reduce((t, m) => t + m.amount, 0))
+  const moveRows: BalanceMoveRow[] = balanceMoves.map(m => ({
+    id: m.id, kind: m.kind, label: KIND_LABEL[m.kind] ?? m.kind, amount: m.amount, method: m.method, note: m.note, orderId: m.orderId,
+    by: m.createdByName, when: m.createdAt.toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }),
+  }))
+  const owed = balance > 0 && !clinic.noCharge ? ((await getReceivables([clinic.id]))[0]?.total ?? 0) : 0
   const portalLogin = users[0] ? (isInternalPortalEmail(users[0].email) ? clinic.name : users[0].email) : null
 
   return (
@@ -49,6 +63,14 @@ export default async function EditarClinicaPage({ params }: { params: { id: stri
           <CreditSummary clinicId={clinic.id} clinicName={clinic.name}
             canCartera={canSeeCartera(session?.user.role, session?.user.email)}
             canManage={canManageCredit(session?.user.role, session?.user.email)} />
+        </section>
+      )}
+
+      {!clinic.noCharge && (
+        <section className="mb-8">
+          <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase mb-2">Saldo a favor</p>
+          {can(session?.user.role, "pagos") && <ApplyBalance clinicId={clinic.id} favor={balance} owed={owed} />}
+          <ClinicBalancePanel clinicId={clinic.id} balance={balance} moves={moveRows} canEdit={can(session?.user.role, "pagos")} />
         </section>
       )}
 

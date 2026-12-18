@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { can, canSeeCobros } from "@/lib/permissions"
+import ApplyBalance from "./ApplyBalance"
 import { KIND_LABEL, getReceivables, receivableMessage, type ReceivableKind } from "@/lib/receivables"
 import { makeShareToken } from "@/lib/shareLink"
 import { formatCOP } from "@/lib/payment"
@@ -112,6 +113,7 @@ export default async function CobrosPage({ searchParams }: { searchParams: { q?:
                         {KIND_LABEL[k]} {formatCOP(c.byKind[k])}
                       </span>
                     ))}
+                    {c.favor > 0 && <span className="font-mono text-[8px] tracking-[0.12em] uppercase px-2 py-0.5 bg-azul-700 text-bone">Saldo a favor {formatCOP(c.favor)}</span>}
                     {c.aging.d30 > 0 && <span className="font-mono text-[8px] tracking-[0.12em] uppercase px-2 py-0.5 bg-red-600 text-white">+30 días {formatCOP(c.aging.d30)}</span>}
                     <span className="ml-auto font-mono text-[9px] tracking-[0.15em] uppercase text-salvia-700 group-open:hidden">Ver detalle ▾</span>
                     <span className="ml-auto font-mono text-[9px] tracking-[0.15em] uppercase text-salvia-700 hidden group-open:inline">Ocultar ▴</span>
@@ -119,6 +121,7 @@ export default async function CobrosPage({ searchParams }: { searchParams: { q?:
                 </summary>
 
                 <div className="border-t border-black/[0.06] px-4 py-3">
+                  {canMark && <ApplyBalance clinicId={c.clinicId} favor={c.favor} owed={c.total} />}
                   <SendStatement phone={c.phone} message={receivableMessage(c, link)} link={link} />
                   <OrdersPayTable orders={c.orders} canOpen={canOpen} canMark={canMark} />
                   <p className="font-sans text-[11px] text-ink-2 mt-2">

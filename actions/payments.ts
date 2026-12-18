@@ -9,6 +9,7 @@ import { PAYMENT_METHODS, formatCOP, orderPayment } from "@/lib/payment"
 import { canReleaseUnpaid, clinicDebt, fmtDebtDay } from "@/lib/payWindow"
 import { todayKey } from "@/lib/credit"
 import { syncOrdersReceipts } from "@/lib/siigoReceipts"
+import { undoBalanceUses } from "@/lib/clinicBalance"
 
 // Casilla "Pagado" de una muestra: registra en Caja el pago completo de todos sus exámenes (o lo
 // quita). Al quedar pagada, el resultado se libera solo a la clínica (ver lib/payment.ts).
@@ -31,6 +32,9 @@ export async function setOrderPaid(orderId: string, paid: boolean, method?: stri
       }),
     ),
   )
+
+  // Quitar el pago: si parte se había pagado con saldo a favor, esa plata vuelve al saldo del cliente
+  if (!paid) await undoBalanceUses(orderId, false)
 
   // Si la orden ya estaba facturada por cobrar, el pago pasa a Siigo como recibo de caja (lib/siigoReceipts.ts)
   const sync = await syncOrdersReceipts([orderId], method === "TRANSFERENCIA" ? "TRANSFERENCIA" : "EFECTIVO", session.user.name ?? "Petslab")

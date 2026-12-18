@@ -10,6 +10,7 @@ import { isOrinaSection } from "@/lib/orina"
 import { getOrinaConfig } from "@/lib/settings"
 import UpdateStatusButton from "./UpdateStatusButton"
 import PaymentModule from "./PaymentModule"
+import { clinicBalance } from "@/lib/clinicBalance"
 import { orderPayment } from "@/lib/payment"
 import { catalogWhere } from "@/lib/catalog"
 import { isCoproPhotoRole } from "@/lib/coprologico"
@@ -133,6 +134,13 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
 
   // Deuda del cliente liberada sin pago (ventana de 1 día, lib/payWindow.ts)
   const debt = order.creditDays == null && !order.clinic?.noCharge ? await clinicDebt(order.clinicId) : null
+  // Saldo a favor del cliente y lo que ya se usó en esta muestra (lib/clinicBalance.ts)
+  const [balanceAvailable, balanceUsed] = order.clinicId && !order.clinic?.noCharge
+    ? await Promise.all([
+        clinicBalance(order.clinicId),
+        prisma.clinicBalanceMove.aggregate({ where: { orderId: order.id, kind: "USO" }, _sum: { amount: true } }).then(r => -Math.round(r._sum.amount ?? 0)),
+      ])
+    : [0, 0]
 
   // En camino: el mensajero la tiene y no ha llegado al lab (lib/transit.ts)
   const camino = isInTransit(order)
@@ -242,6 +250,7 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
         canMark={can(session?.user.role, "pagos")}
         clinicName={order.clinic?.name ?? null}
         credit={creditInfo}
+        balance={{ available: balanceAvailable, usedHere: balanceUsed, clinicId: order.clinicId }}
         window={{
           canRelease: canReleaseUnpaid(session?.user.role),
           released: order.releasedUnpaidAt ? { by: order.releasedUnpaidBy ?? "—", day: dayKey(order.releasedUnpaidAt) } : null,

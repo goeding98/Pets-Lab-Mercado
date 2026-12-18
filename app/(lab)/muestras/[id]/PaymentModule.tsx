@@ -3,13 +3,15 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { releaseUnpaid, setOrderPaid } from "@/actions/payments"
 import { setOrderCredit } from "@/actions/credit"
+import { returnBalanceFromOrder, payOrderWithBalance } from "@/actions/clinicBalance"
+import Link from "next/link"
 import { PAYMENT_METHODS, formatCOP, type OrderPayment } from "@/lib/payment"
 import { termLabel } from "@/lib/creditTerms"
 
 // Pago de la muestra (arriba en el detalle). Marcar "Pagado" registra el pago completo en Caja y
 // libera el resultado a la clínica; mientras no haya pago, el resultado queda retenido.
 export default function PaymentModule({
-  orderId, payment, hasResults, canMark, clinicName, credit, window,
+  orderId, payment, hasResults, canMark, clinicName, credit, window, balance,
 }: {
   orderId: string
   payment: OrderPayment
@@ -19,6 +21,8 @@ export default function PaymentModule({
   // Línea de crédito activa del cliente (/credito), si está en mora y el plazo/vencimiento de esta orden si va a crédito
   credit?: { line: { termDays: number; limit: number; used: number } | null; inMora: boolean; days: number | null; due: string | null }
   // Ventana de 1 día (lib/payWindow.ts): si se puede liberar sin pago, si ya se liberó y la deuda del cliente
+  // Saldo a favor del cliente (lib/clinicBalance.ts): disponible y lo que ya se usó en esta muestra
+  balance?: { available: number; usedHere: number; clinicId: string | null }
   window?: { canRelease: boolean; released: { by: string; day: string } | null; debt: { total: number; since: string; blocked: boolean; count: number } | null }
 }) {
   const [notice, setNotice] = useState<string | null>(null)
@@ -63,6 +67,34 @@ export default function PaymentModule({
       if (res.error) setError(res.error)
       else {
         if (res.warning) setNotice(res.warning)
+        router.refresh()
+      }
+    })
+  }
+  function payWithBalance() {
+    if (!balance) return
+    const use = Math.min(balance.available, payment.balance)
+    if (!confirm(`¿Pagar ${formatCOP(use)} de esta muestra con el saldo a favor de ${clinicName ?? "el cliente"}?`)) return
+    setError(null)
+    setNotice(null)
+    startTransition(async () => {
+      const r = await payOrderWithBalance(orderId)
+      if (r.error) setError(r.error)
+      else {
+        if (r.warning) setNotice(r.warning)
+        router.refresh()
+      }
+    })
+  }
+  function returnBalance() {
+    if (!confirm("¿Devolver al saldo a favor lo que se usó en esta muestra? La muestra vuelve a quedar con ese saldo pendiente.")) return
+    setError(null)
+    setNotice(null)
+    startTransition(async () => {
+      const r = await returnBalanceFromOrder(orderId)
+      if (r.error) setError(r.error)
+      else {
+        if (r.warning) setNotice(r.warning)
         router.refresh()
       }
     })
@@ -130,6 +162,32 @@ export default function PaymentModule({
           </div>
         )}
       </div>
+
+      {balance && (balance.usedHere > 0 || (balance.available > 0 && payment.balance > 0)) && (
+        <div className="flex flex-wrap items-center gap-3 mt-3 bg-white border border-azul-200 px-3 py-2">
+          {balance.available > 0 && payment.balance > 0 && (
+            <>
+              <span className="font-sans text-[13px] text-ink">
+                <strong className="text-azul-700">{clinicName ?? "El cliente"} tiene {formatCOP(balance.available)} de saldo a favor.</strong>
+                {balance.available < payment.balance ? ` Alcanza para ${formatCOP(balance.available)} de los ${formatCOP(payment.balance)} que faltan.` : ""}
+              </span>
+              {canMark && (
+                <button type="button" onClick={payWithBalance} disabled={pending}
+                  className="border border-azul-700 bg-azul-700 text-bone font-mono text-[9px] tracking-[0.15em] uppercase px-3 py-1.5 disabled:opacity-60">
+                  {pending ? "Guardando…" : "Pagar con saldo a favor"}
+                </button>
+              )}
+            </>
+          )}
+          {balance.usedHere > 0 && (
+            <span className="font-sans text-[12px] text-ink-2">
+              {formatCOP(balance.usedHere)} de esta muestra se pagaron con saldo a favor.
+              {canMark && <> <button type="button" onClick={returnBalance} disabled={pending} className="underline hover:text-red-700">Devolver al saldo</button></>}
+            </span>
+          )}
+          {balance.clinicId && <Link href={`/clientes/${balance.clinicId}`} className="font-sans text-[11px] text-ink-2 underline ml-auto">Ver saldo del cliente</Link>}
+        </div>
+      )}
 
       {payment.onCredit && (
         <div className="flex flex-wrap items-center gap-3 mt-3">

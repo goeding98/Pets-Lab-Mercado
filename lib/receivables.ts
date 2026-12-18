@@ -5,6 +5,7 @@ import { prisma } from "./db"
 import { orderPayment } from "./payment"
 import { daysBetween, dayKey, dueDateOf, moraClinics, todayKey } from "./credit"
 import { pagoTexto } from "./paymentInfo"
+import { clinicBalances } from "./clinicBalance"
 
 export type ReceivableKind = "CREDITO" | "LIBERADO" | "RETENIDO" | "EN_PROCESO"
 export const KIND_LABEL: Record<ReceivableKind, string> = {
@@ -22,6 +23,7 @@ export type ReceivableOrder = {
 export type ClientReceivable = {
   clinicId: string; name: string; nit: string | null; phone: string | null; email: string | null
   total: number; overdue: number; oldest: string; orders: ReceivableOrder[]
+  favor: number // saldo a favor del cliente (lib/clinicBalance.ts), aún sin usar en las muestras
   byKind: Record<ReceivableKind, number>
   aging: { d0_7: number; d8_30: number; d30: number }
 }
@@ -56,7 +58,7 @@ export async function getReceivables(clinicIds?: string[]): Promise<ClientReceiv
     if (!c) {
       c = {
         clinicId: o.clinicId!, name: o.clinic!.name, nit: o.clinic!.nit, phone: o.clinic!.phone, email: o.clinic!.billingEmail ?? o.clinic!.email,
-        total: 0, overdue: 0, oldest: day, orders: [], byKind: { CREDITO: 0, LIBERADO: 0, RETENIDO: 0, EN_PROCESO: 0 }, aging: { d0_7: 0, d8_30: 0, d30: 0 },
+        total: 0, overdue: 0, favor: 0, oldest: day, orders: [], byKind: { CREDITO: 0, LIBERADO: 0, RETENIDO: 0, EN_PROCESO: 0 }, aging: { d0_7: 0, d8_30: 0, d30: 0 },
       }
       map.set(o.clinicId!, c)
     }
@@ -71,6 +73,8 @@ export async function getReceivables(clinicIds?: string[]): Promise<ClientReceiv
     else if (ageDays <= 30) c.aging.d8_30 += pay.balance
     else c.aging.d30 += pay.balance
   }
+  const favor = await clinicBalances(Array.from(map.keys()))
+  for (const c of Array.from(map.values())) c.favor = favor.get(c.clinicId) ?? 0
   return Array.from(map.values()).sort((a, b) => b.total - a.total)
 }
 
@@ -86,6 +90,7 @@ export function receivableMessage(c: ClientReceivable, link: string) {
     "",
     `*Total pendiente: ${cop(c.total)}* (${c.orders.length} ${c.orders.length === 1 ? "muestra" : "muestras"})`,
     ...lines, ...more,
+    ...(c.favor > 0 ? ["", `Tienes *${cop(c.favor)} de saldo a favor*, que se aplica a estas muestras: quedarían por pagar ${cop(Math.max(0, c.total - c.favor))}.`] : []),
     "",
     `Detalle completo: ${link}`,
     "",

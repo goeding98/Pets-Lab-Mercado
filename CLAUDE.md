@@ -408,6 +408,15 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   Fallas quedan `ERROR` y el cron de facturación las reintenta. Siigo limita consultas (429): `api`/`freshToken` reintentan
   y el token se reutiliza 30 min. Las cuentas contables no se muestran en la interfaz.
   Las acciones nuevas devuelven `{ error }` (Next oculta el texto de los errores lanzados en producción).
+- Saldo a favor del cliente (`lib/clinicBalance.ts`, `actions/clinicBalance.ts`, modelo `ClinicBalanceMove`; permiso `pagos` = todo el
+  personal): plata que el cliente pagó de más o dejó abonada. Saldo = suma de movimientos: ABONO (+, con medio de pago y motivo),
+  USO (−, pagó una muestra; `allocations` por examen) y DEVOLUCION (−). Se registra/devuelve/borra en la ficha del cliente
+  (`ClinicBalancePanel`). Se usa en la muestra ("Pagar con saldo a favor" en `PaymentModule`: sube `amountPaid` con el medio del
+  último abono, hasta donde alcance) o en bloque con "Aplicar a lo que debe" (`applyBalanceToClinic`, de la muestra más antigua
+  a la más nueva; en /cobros y en la ficha). Quitar el pago de la muestra (`setOrderPaid` false), "Devolver al saldo" o eliminar
+  la muestra borran su USO y la plata vuelve al saldo. Si la orden ya estaba facturada, el pago pasa a Siigo como recibo
+  (`syncOrdersReceipts`); el abono en sí NO se registra en Siigo (anticipo: lo maneja contabilidad). Sale en /cobros (etiqueta y
+  mensaje de WhatsApp), el estado de cuenta `/cuenta/<token>` y el inicio del Portal Vet. No se aplica solo a las órdenes nuevas.
 - Cuentas por cobrar (`app/(lab)/cobros/`, `lib/receivables.ts`; acceso `canSeeCobros` = Cartera + laboratorio ADMIN/STAFF, en
   middleware y menú; casillas "Marcar pagadas" (`OrdersPayTable`, permiso `pagos`) = `setOrderPaid` de cada muestra):
   TODO lo que debe cada cliente (órdenes con saldo, sin Pets & Pets ni particulares) clasificado en A crédito / Entregado sin

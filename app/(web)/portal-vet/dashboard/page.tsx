@@ -10,6 +10,7 @@ import { formatCOP, orderPayment } from "@/lib/payment"
 import { formatDateTime } from "@/lib/dates"
 import { getClinicCredit } from "@/lib/credit"
 import CreditStatement from "./CreditStatement"
+import { clinicBalance } from "@/lib/clinicBalance"
 import { clinicDebt, fmtDebtDay } from "@/lib/payWindow"
 import { PAGO } from "@/lib/paymentInfo"
 import LoyaltyCard from "@/components/LoyaltyCard"
@@ -83,6 +84,8 @@ export default async function PortalVetDashboardPage({
   // Club Pets & Lab (lib/loyalty.ts): barra de progreso del corte quincenal
   const loyalty = noCharge ? undefined : (await getLoyaltyStatuses([session.user.clinicId])).get(session.user.clinicId)
   const leaders = loyalty?.last ? await loyaltyLeaders(loyalty.last.period.id) : 0
+  // Saldo a favor (lib/clinicBalance.ts)
+  const favor = noCharge ? 0 : await clinicBalance(session.user.clinicId)
   const ready = orders.filter(o => o.status === "COMPLETADA" && !held(o)).length
 
   return (
@@ -116,6 +119,13 @@ export default async function PortalVetDashboardPage({
       {session.user.clinicId === DEMO_CLINIC_ID && <ResetDemoButton />}
 
       {loyalty && <LoyaltyCard s={loyalty} leaders={leaders} />}
+
+      {favor > 0 && (
+        <div className="mb-8 border border-azul-200 bg-azul-50/60 px-5 py-4 font-sans text-[13px] text-ink">
+          <strong>Tienes {formatCOP(favor)} de saldo a favor</strong> con Pets &amp; Lab. Lo usamos para pagar tus próximas muestras;
+          si prefieres que te lo devolvamos, escríbenos.
+        </div>
+      )}
 
       {debt && (
         <div className={`mb-8 border px-5 py-4 font-sans text-[13px] ${debt.blocked ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"}`}>

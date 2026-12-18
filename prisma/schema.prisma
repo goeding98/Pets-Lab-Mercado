@@ -105,6 +105,7 @@ model Clinic {
   discounts        ClinicDiscount[]
   creditLine       CreditLine?
   creditPayments   CreditPayment[]
+  balanceMoves     ClinicBalanceMove[]
   pickups          Pickup[]
   pipelineLead     PipelineLead?
   createdAt        DateTime         @default(now())
@@ -486,4 +487,24 @@ model ExamPriceChange {
   createdAt    DateTime @default(now())
 
   @@index([templateId])
+}
+
+// Saldo a favor del cliente (lib/clinicBalance.ts): lo que pagó de más o dejó abonado. Saldo = suma de amount.
+// kind: ABONO (+, entra plata, con method) | USO (-, se usó para pagar la orden orderId; allocations = [{examId, amount}]
+// para deshacerlo) | DEVOLUCION (-, se le devolvió la plata). Lo registra cualquier persona del personal (permiso pagos).
+model ClinicBalanceMove {
+  id            String   @id @default(cuid())
+  clinicId      String
+  clinic        Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  amount        Float
+  kind          String
+  method        String?
+  orderId       String?
+  allocations   Json?
+  note          String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@index([clinicId])
+  @@index([orderId])
 }
