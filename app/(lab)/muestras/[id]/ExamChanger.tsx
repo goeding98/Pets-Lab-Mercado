@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation"
 import { addOrderExam, changeOrderExam, removeOrderExam } from "@/actions/orderExams"
 import { formatCOP } from "@/lib/payment"
 
-// Corregir los exámenes de la muestra (solo personal): cambiar uno pendiente por otro, quitarlo o
-// agregar uno nuevo. El precio sale del catálogo (ver actions/orderExams.ts).
+// Corregir los exámenes de la muestra: cambiar uno por otro (también ya completado) o quitarlo (solo EXAM_CHANGE_EMAILS),
+// o agregar uno nuevo (personal). El precio sale del catálogo (ver actions/orderExams.ts).
 
 export type CatalogOption = { id: string; name: string; area: string; price: number | null; isCustom: boolean }
 
@@ -32,7 +32,9 @@ function ExamSelect({ options, value, onChange, exclude }: {
 
 const btn = "font-mono text-[9px] tracking-[0.15em] uppercase px-3 py-1.5 disabled:opacity-50"
 
-export function ExamChanger({ examId, templateId, templateName, currentPrice, options, canRemove }: {
+export function ExamChanger({ examId, templateId, templateName, currentPrice, options, canRemove, completed, byPdf }: {
+  completed?: boolean
+  byPdf?: boolean
   examId: string
   templateId: string
   templateName: string
@@ -46,14 +48,17 @@ export function ExamChanger({ examId, templateId, templateName, currentPrice, op
   const [error, setError] = useState("")
   const [pending, startTransition] = useTransition()
   const [busy, setBusy] = useState<"change" | "remove" | null>(null)
+  const [notice, setNotice] = useState("")
   const chosen = options.find(o => o.id === next)
 
-  function run(kind: "change" | "remove", fn: () => Promise<{ error?: string }>) {
+  function run(kind: "change" | "remove", fn: () => Promise<{ error?: string; warning?: string }>) {
     setError("")
+    setNotice("")
     setBusy(kind)
     startTransition(async () => {
       const res = await fn()
       if (res.error) return setError(res.error)
+      if (res.warning) setNotice(res.warning)
       setOpen(false)
       setNext("")
       router.refresh()
@@ -74,6 +79,7 @@ export function ExamChanger({ examId, templateId, templateName, currentPrice, op
           </button>
         )}
         {error && <span className="font-sans text-xs text-red-600">{error}</span>}
+        {notice && <span className="font-sans text-xs text-amber-800 font-medium">{notice}</span>}
       </div>
     )
   }
@@ -85,7 +91,10 @@ export function ExamChanger({ examId, templateId, templateName, currentPrice, op
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <ExamSelect options={options} value={next} onChange={setNext} exclude={templateId} />
-        <button type="button" disabled={!next || pending} onClick={() => run("change", () => changeOrderExam(examId, next))}
+        <button type="button" disabled={!next || pending} onClick={() => {
+            if (completed && !byPdf && !confirm("Este examen ya tiene resultado. Al cambiarlo, los valores que coincidan pasan al examen nuevo como borrador y el examen vuelve a pendiente para revisar y guardar. ¿Continuar?")) return
+            run("change", () => changeOrderExam(examId, next))
+          }}
           className={`${btn} bg-salvia-700 text-bone`}>
           {pending ? "Cambiando…" : "Confirmar cambio"}
         </button>
@@ -97,7 +106,8 @@ export function ExamChanger({ examId, templateId, templateName, currentPrice, op
       {chosen && (
         <p className="font-sans text-[11px] text-ink-2 mt-2">
           Nuevo precio: <strong className="text-ink">{chosen.price != null ? formatCOP(chosen.price) : "sin precio"}</strong>
-          {" "}(precio de lista; el descuento vuelve a 0). Lo ya pagado se conserva y el saldo se recalcula.
+          {" "}(precio de lista, con el descuento del cliente si tiene). Lo ya pagado se conserva y el saldo se recalcula; si queda pagado de más, pasa al saldo a favor del cliente.
+          {completed && (byPdf ? " El PDF subido se conserva y el examen sigue completado." : " Ya tenía resultado: vuelve a pendiente con los valores que coincidan.")}
         </p>
       )}
       {error && <p className="font-sans text-xs text-red-600 mt-1">{error}</p>}

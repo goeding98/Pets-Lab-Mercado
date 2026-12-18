@@ -4,7 +4,7 @@ import Link from "next/link"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { can } from "@/lib/permissions"
+import { can, canChangeExam } from "@/lib/permissions"
 import ExamResultForm from "./ExamResultForm"
 import { isOrinaSection } from "@/lib/orina"
 import { getOrinaConfig } from "@/lib/settings"
@@ -87,13 +87,15 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
   }
   // Corregir exámenes de la muestra (personal): catálogo disponible para la clínica de la orden
   const canChangeExams = can(session?.user.role, "muestras.crear")
+  // Cambiar/quitar un examen (también ya completado) con su precio: solo EXAM_CHANGE_EMAILS
+  const canSwapExams = canChangeExam(session?.user.role, session?.user.email)
   // Botón del equipo de química A15: si algún examen tiene parámetros que mide el equipo
   // Homologación vigente del A15 (lib/a15Map.ts: lista base + cambios guardados en /a15)
   const a15Techs = canEdit ? await getA15Techs() : []
   const a15Keys = new Set(a15Techs.flatMap(t => (t.key ? [t.key] : [])))
   const hasA15 = canEdit && order.exams.some(e => !isA15Excluded(e.template.name) && e.template.sections.some(s => !isA15Excluded(s.name) && s.fields.some(f => a15Keys.has(a15KeyOf(f.key) ?? ""))))
   const a15Params = hasA15 ? await a15ParamOptions() : []
-  const catalog = canChangeExams
+  const catalog = canChangeExams || canSwapExams
     ? await prisma.examTemplate.findMany({
         where: catalogWhere(order.clinicId),
         orderBy: [{ area: "asc" }, { name: "asc" }],
@@ -280,14 +282,16 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
         >
         {order.exams.map(exam => (
           <div key={`${exam.id}-${exam.templateId}`}>
-            {canChangeExams && exam.status === "PENDIENTE" && !exam.uploadedPdfPath && (
+            {canSwapExams && (
               <ExamChanger
+                completed={exam.status === "COMPLETADO"}
+                byPdf={!!exam.uploadedPdfPath}
                 examId={exam.id}
                 templateId={exam.templateId}
                 templateName={exam.template.name}
                 currentPrice={exam.price}
                 options={catalog}
-                canRemove={order.exams.length > 1}
+                canRemove={order.exams.length > 1 && exam.status === "PENDIENTE" && !exam.uploadedPdfPath}
               />
             )}
             {/* PDF y WhatsApp solo de este examen (ej. enviar el hemograma aunque el coprológico siga pendiente) */}

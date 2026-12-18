@@ -194,11 +194,14 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   solo ADMIN): diálogo con motivo obligatorio (≥10 caracteres). Antes de borrar se guarda `DeletedOrder` (quién,
   cuándo, por qué, totales y `snapshot` con exámenes y resultados); se ve en `/muestras/eliminadas`. Borra en cascada
   exámenes/resultados/fotos y sus archivos del Blob; el inventario ya consumido no se devuelve.
-- Corregir los exámenes de una muestra (`actions/orderExams.ts`, `muestras/[id]/ExamChanger.tsx`, permiso
-  `muestras.crear`, solo personal): cambiar un examen **pendiente** por otro (mismo `OrderExam`, conserva
-  comentarios y fotos), quitarlo (si quedan otros) o agregar uno. Precio = el de lista del nuevo, descuento
-  0; `amountPaid` se conserva (el módulo de pago recalcula el saldo). Opciones con `catalogWhere` de la
-  clínica de la orden. Cada cambio se anota en `Order.notes` con fecha y usuario. Completados no se cambian.
+- Corregir los exámenes de una muestra (`actions/orderExams.ts`, `muestras/[id]/ExamChanger.tsx`): AGREGAR = permiso
+  `muestras.crear`; CAMBIAR y QUITAR = solo `lib/permissions.ts: EXAM_CHANGE_EMAILS` (Michel, Guillermo, Dra. Steffany; agregar a Juan
+  José cuando tenga usuario), `canChangeExam`. Cambiar sirve aunque el examen ya esté completado (el lab terminó haciendo otro):
+  mismo `OrderExam` (conserva comentarios, fotos y PDF), precio = el de lista del nuevo con el descuento del cliente; los
+  resultados con el mismo `key` pasan al nuevo examen. Completado con resultados capturados → vuelve a PENDIENTE (lo pasado queda
+  de borrador) y se devuelve su inventario; completado con PDF subido → sigue completado y el inventario cambia a la receta del
+  nuevo. `amountPaid` se conserva; si queda pagado de más, el sobrante pasa al saldo a favor del cliente. Si ya estaba
+  facturada, avisa que hay que ajustar en Siigo. Quitar: solo pendientes y si quedan otros. Todo se anota en `Order.notes`.
 - Exámenes personalizados (`app/(lab)/personalizados/`, `actions/customExams.ts` + `lib/customExam.ts`,
   permiso `personalizados`: ADMIN, STAFF y COMERCIAL): como una promoción (`isPromotion = true`, copia de secciones con `composeSections`,
   `PromotionComponent`; precio y eliminar con las acciones de promociones) pero con nombre, categoría
