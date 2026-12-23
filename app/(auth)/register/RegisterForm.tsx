@@ -46,6 +46,7 @@ export default function RegisterForm({ clinics }: { clinics: Clinic[] }) {
         <Label>Rol *</Label>
         <select name="role" required className={inputClass}>
           <option value="STAFF">Staff (microbiólogo)</option>
+          <option value="LABORATORIO">Laboratorio (sin ventas ni caja)</option>
           <option value="ADMIN">Admin</option>
           <option value="COMERCIAL">Comercial</option>
           <option value="DOMICILIARIO">Domiciliario</option>

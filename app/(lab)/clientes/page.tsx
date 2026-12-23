@@ -4,6 +4,9 @@ import { prisma } from "@/lib/db"
 import { getClinicCredits, termLabel } from "@/lib/credit"
 import { formatCOP } from "@/lib/payment"
 import { clinicDebts, type ClinicDebt } from "@/lib/payWindow"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth"
+import { can } from "@/lib/permissions"
 
 // Busca sin tildes ni mayúsculas, y en el NIT sin puntos ni guiones
 const norm = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -21,10 +24,13 @@ export default async function ClientesPage({ searchParams }: { searchParams: { q
   const clinics = q
     ? all.filter(c => [c.name, c.contactName, c.email].some(v => norm(v).includes(nq)) || (dq.length >= 3 && digits(c.nit).includes(dq)))
     : all
+  // Deuda y crédito: no los ve el rol LABORATORIO (permiso clientes.dinero)
+  const session = await getServerSession(authOptions)
+  const money = can(session?.user.role, "clientes.dinero")
   // Crédito de cada cliente (lib/credit.ts): plazo, deuda y si está congelado
-  const credits = await getClinicCredits(clinics.map(c => c.id))
+  const credits = money ? await getClinicCredits(clinics.map(c => c.id)) : new Map()
   // Contado: lo liberado sin pago que aún deben (ventana de 1 día, lib/payWindow.ts)
-  const debts = await clinicDebts(clinics.map(c => c.id))
+  const debts = money ? await clinicDebts(clinics.map(c => c.id)) : new Map()
 
   return (
     <div className="px-4 py-6 md:px-8 md:py-8 max-w-6xl">
@@ -61,7 +67,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { q
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-salvia-50 border-b border-black/10">
-              {["Nombre", "NIT", "Crédito", "Contacto", "Email", "Dirección", "Órdenes", ""].map(h => (
+              {["Nombre", "NIT", ...(money ? ["Crédito"] : []), "Contacto", "Email", "Dirección", "Órdenes", ""].map(h => (
                 <th key={h} className="text-left px-4 py-2.5 font-mono text-[8px] tracking-[0.18em] uppercase text-salvia-700">{h}</th>
               ))}
             </tr>
@@ -76,7 +82,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: { q
                   )}
                 </td>
                 <td className="px-4 py-3 font-mono text-[11px] text-ink-2">{clinic.nit ?? "—"}</td>
-                <td className="px-4 py-3"><CreditBadge c={credits.get(clinic.id)} debt={debts.get(clinic.id)} /></td>
+                {money && <td className="px-4 py-3"><CreditBadge c={credits.get(clinic.id)} debt={debts.get(clinic.id)} /></td>}
                 <td className="px-4 py-3 font-sans text-xs text-ink-2">
                   {clinic.contactName ?? "—"}
                   {clinic.phone && <span className="block">{clinic.phone}</span>}

@@ -111,7 +111,10 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   tocar rutas protegidas.
 - `lib/permissions.ts` — fuente única de permisos por rol (`can(role, permiso)`), usada por
   middleware, `Sidebar`, páginas y server actions. Roles internos: `ADMIN` (todo),
-  `STAFF` = microbiólogo (todo menos Usuarios), `COMERCIAL` (Panel, Muestras en consulta,
+  `STAFF` = microbiólogo (todo menos Usuarios), `LABORATORIO` (Dra. Steffany y Natalia, 23/12/2026: procesar, resultados,
+  eliminar muestras, rangos, inventario/recetas, clientes y marcar "Pagado"; SIN ventas: ni Caja, Facturación, Cuentas por
+  cobrar, Descuentos, Lealtad, Promociones, Pipeline, Usuarios, ni deuda/crédito/saldo a favor de clientes = permiso
+  `clientes.dinero`), `COMERCIAL` (Panel, Muestras en consulta,
   Nueva muestra, Clientes) y `DOMICILIARIO` (Muestras en consulta y Nueva muestra). Al
   agregar una ruta o acción nueva, mapearla ahí; no volver al chequeo `role !== "CLINIC"`.
   `INACTIVO` = usuario cerrado (sin permisos; se conserva para el historial de sus órdenes, se reactiva en Usuarios):

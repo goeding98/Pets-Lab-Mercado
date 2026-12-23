@@ -40,7 +40,9 @@ export default async function EditarClinicaPage({ params }: { params: { id: stri
     id: m.id, kind: m.kind, label: KIND_LABEL[m.kind] ?? m.kind, amount: m.amount, method: m.method, note: m.note, orderId: m.orderId,
     by: m.createdByName, when: m.createdAt.toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }),
   }))
-  const owed = balance > 0 && !clinic.noCharge ? ((await getReceivables([clinic.id]))[0]?.total ?? 0) : 0
+  // Deuda, crédito y saldo a favor: no los ve el rol LABORATORIO
+  const money = can(session?.user.role, "clientes.dinero")
+  const owed = money && balance > 0 && !clinic.noCharge ? ((await getReceivables([clinic.id]))[0]?.total ?? 0) : 0
   const portalLogin = users[0] ? (isInternalPortalEmail(users[0].email) ? clinic.name : users[0].email) : null
 
   return (
@@ -57,7 +59,7 @@ export default async function EditarClinicaPage({ params }: { params: { id: stri
         )}
       </div>
 
-      {!clinic.noCharge && (
+      {money && !clinic.noCharge && (
         <section className="mb-8">
           <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase mb-2">Crédito</p>
           <CreditSummary clinicId={clinic.id} clinicName={clinic.name}
@@ -66,7 +68,7 @@ export default async function EditarClinicaPage({ params }: { params: { id: stri
         </section>
       )}
 
-      {!clinic.noCharge && (
+      {money && !clinic.noCharge && (
         <section className="mb-8">
           <p className="font-mono text-[9px] tracking-[0.22em] text-salvia-700 uppercase mb-2">Saldo a favor</p>
           {can(session?.user.role, "pagos") && <ApplyBalance clinicId={clinic.id} favor={balance} owed={owed} />}

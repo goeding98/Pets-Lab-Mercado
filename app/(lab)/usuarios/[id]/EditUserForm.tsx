@@ -47,6 +47,7 @@ export default function EditUserForm({ user, isSelf }: Props) {
         <select name="role" defaultValue={user.role} disabled={isSelf} className={inputClass}>
           <option value="ADMIN">Admin</option>
           <option value="STAFF">Staff (microbiólogo)</option>
+          <option value="LABORATORIO">Laboratorio (sin ventas ni caja)</option>
           <option value="COMERCIAL">Comercial</option>
           <option value="DOMICILIARIO">Domiciliario</option>
           <option value="CONTADOR">Contador(a) — solo Facturación</option>
