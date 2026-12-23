@@ -204,7 +204,8 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   resultados con el mismo `key` pasan al nuevo examen. Completado con resultados capturados → vuelve a PENDIENTE (lo pasado queda
   de borrador) y se devuelve su inventario; completado con PDF subido → sigue completado y el inventario cambia a la receta del
   nuevo. `amountPaid` se conserva; si queda pagado de más, el sobrante pasa al saldo a favor del cliente. Si ya estaba
-  facturada, avisa que hay que ajustar en Siigo. Quitar: solo pendientes y si quedan otros. Todo se anota en `Order.notes`.
+  facturada, avisa que hay que ajustar en Siigo. Quitar (también ya completado, si quedan otros): borra resultados, fotos y PDF, devuelve el inventario y lo pagado pasa al
+  saldo a favor (lo pagado con saldo a favor vuelve achicando su USO). Todo se anota en `Order.notes`.
 - Exámenes personalizados (`app/(lab)/personalizados/`, `actions/customExams.ts` + `lib/customExam.ts`,
   permiso `personalizados`: ADMIN, STAFF y COMERCIAL): como una promoción (`isPromotion = true`, copia de secciones con `composeSections`,
   `PromotionComponent`; precio y eliminar con las acciones de promociones) pero con nombre, categoría

@@ -291,7 +291,7 @@ export default async function MuestraDetailPage({ params }: { params: { id: stri
                 templateName={exam.template.name}
                 currentPrice={exam.price}
                 options={catalog}
-                canRemove={order.exams.length > 1 && exam.status === "PENDIENTE" && !exam.uploadedPdfPath}
+                canRemove={order.exams.length > 1}
               />
             )}
             {/* PDF y WhatsApp solo de este examen (ej. enviar el hemograma aunque el coprológico siga pendiente) */}

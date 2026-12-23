@@ -31,18 +31,6 @@ async function requireExamChanger() {
   return session
 }
 
-async function pendingExam(orderExamId: string) {
-  const exam = await prisma.orderExam.findUnique({
-    where: { id: orderExamId },
-    include: { template: { select: { name: true } }, order: { select: { id: true, clinicId: true, notes: true, createdAt: true } } },
-  })
-  if (!exam) throw new Error("Examen no encontrado")
-  if (exam.status !== "PENDIENTE" || exam.uploadedPdfPath) {
-    throw new Error("Solo se pueden cambiar exámenes pendientes (este ya tiene resultado).")
-  }
-  return exam
-}
-
 const today = () => new Date().toLocaleDateString("es-CO", { timeZone: "America/Bogota" })
 const withLog = (notes: string | null, line: string) => (notes ? `${notes}\n${line}` : line)
 
@@ -166,24 +154,66 @@ export async function addOrderExam(orderId: string, templateId: string): Promise
   }
 }
 
-export async function removeOrderExam(orderExamId: string): Promise<{ error?: string }> {
+// Quitar un examen de la muestra (solo EXAM_CHANGE_EMAILS), también ya completado: se borran sus resultados, fotos y PDF,
+// se devuelve su inventario y, si estaba pagado, lo pagado pasa al saldo a favor del cliente. Debe quedar otro examen
+// (para quitar todo se elimina la muestra).
+export async function removeOrderExam(orderExamId: string): Promise<{ error?: string; warning?: string }> {
   try {
     const session = await requireExamChanger()
-    const exam = await pendingExam(orderExamId)
+    const exam = await prisma.orderExam.findUnique({
+      where: { id: orderExamId },
+      include: {
+        template: { select: { name: true } },
+        order: { select: { id: true, clinicId: true, notes: true, orderNumber: true, invoiceNumber: true } },
+      },
+    })
+    if (!exam) return { error: "Examen no encontrado" }
     const count = await prisma.orderExam.count({ where: { orderId: exam.order.id } })
-    if (count <= 1) return { error: "La orden debe tener al menos un examen: cámbialo en vez de quitarlo." }
+    if (count <= 1) return { error: "Es el único examen de la muestra: cámbialo por otro o elimina la muestra." }
     const photos = await prisma.examPhoto.findMany({ where: { orderExamId }, select: { url: true } })
-    await prisma.$transaction([
-      prisma.orderExam.delete({ where: { id: orderExamId } }),
-      prisma.order.update({
+    const paid = Math.round(exam.amountPaid)
+    const toBalance = paid > 0 && exam.order.clinicId ? paid : 0
+    const by = session.user.name ?? "—"
+    await prisma.$transaction(async tx => {
+      if (exam.status === "COMPLETADO") await restoreInventoryForExam(tx, orderExamId)
+      await tx.orderExam.delete({ where: { id: orderExamId } })
+      // Lo que se pagó con saldo a favor en este examen vuelve achicando ese USO (así no se devuelve dos veces si luego
+      // se quita el pago de la muestra); el resto de lo pagado entra como abono nuevo
+      let fromUses = 0
+      const uses = await tx.clinicBalanceMove.findMany({ where: { orderId: exam.order.id, kind: "USO" } })
+      for (const u of uses) {
+        const allocs = (u.allocations as { examId: string; amount: number }[] | null) ?? []
+        const mine = allocs.filter(x => x.examId === orderExamId).reduce((t, x) => t + x.amount, 0)
+        if (!mine) continue
+        fromUses += mine
+        const rest = allocs.filter(x => x.examId !== orderExamId)
+        if (rest.length === 0) await tx.clinicBalanceMove.delete({ where: { id: u.id } })
+        else await tx.clinicBalanceMove.update({ where: { id: u.id }, data: { amount: u.amount + mine, allocations: rest } })
+      }
+      const newAbono = toBalance - Math.min(fromUses, toBalance)
+      if (newAbono > 0) {
+        await tx.clinicBalanceMove.create({
+          data: { clinicId: exam.order.clinicId!, amount: newAbono, kind: "ABONO", method: exam.paymentMethod, createdByName: by,
+            note: `Muestra ${exam.order.orderNumber}: pagado de ${exam.template.name}, que se quitó de la muestra` },
+        })
+      }
+      await tx.order.update({
         where: { id: exam.order.id },
-        data: { notes: withLog(exam.order.notes, `[${today()}] Examen quitado: ${exam.template.name} (por ${session.user.name})`) },
-      }),
+        data: { notes: withLog(exam.order.notes, `[${today()}] Examen quitado: ${exam.template.name}${exam.status === "COMPLETADO" ? " (ya tenía resultado)" : ""} (por ${by})${toBalance ? `. Lo pagado (${formatCOP(toBalance)}) pasa al saldo a favor.` : ""}`) },
+      })
+    })
+    await Promise.all([
+      ...photos.map(p => del(p.url).catch(() => {})),
+      ...(exam.uploadedPdfPath?.startsWith("http") ? [del(exam.uploadedPdfPath).catch(() => {})] : []),
     ])
-    await Promise.all(photos.map(p => del(p.url).catch(() => {})))
     await syncOrderStatus(exam.order.id)
     revalidate(exam.order.id)
-    return {}
+    if (exam.order.clinicId) revalidatePath(`/clientes/${exam.order.clinicId}`)
+    const warnings = [
+      toBalance ? `Lo pagado de ese examen (${formatCOP(toBalance)}) pasó al saldo a favor del cliente.` : "",
+      exam.order.invoiceNumber ? `Ojo: la muestra ya está facturada (${exam.order.invoiceNumber}); hay que ajustar la factura en Siigo.` : "",
+    ].filter(Boolean)
+    return warnings.length ? { warning: warnings.join(" ") } : {}
   } catch (e) {
     return { error: (e as Error).message }
   }

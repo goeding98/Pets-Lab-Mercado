@@ -73,7 +73,9 @@ export function ExamChanger({ examId, templateId, templateName, currentPrice, op
         </button>
         {canRemove && (
           <button type="button" disabled={pending}
-            onClick={() => confirm(`¿Quitar "${templateName}" de esta muestra?`) && run("remove", () => removeOrderExam(examId))}
+            onClick={() => confirm(completed
+              ? `¿Quitar "${templateName}" de esta muestra? Ya tiene resultado: se borra (resultados, fotos y PDF), se devuelve su inventario y lo pagado pasa al saldo a favor del cliente.`
+              : `¿Quitar "${templateName}" de esta muestra?`) && run("remove", () => removeOrderExam(examId))}
             className="font-mono text-[9px] tracking-[0.15em] uppercase text-red-700 hover:underline disabled:opacity-50">
             {pending && busy === "remove" ? "Quitando…" : "Quitar"}
           </button>
