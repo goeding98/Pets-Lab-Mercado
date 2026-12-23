@@ -111,7 +111,7 @@ export async function saveExamResults(
     await tx.orderExam.update({
       where: { id: orderExamId },
       // Si se está editando un resultado ya completado, se conserva la fecha en que se completó
-      data: { status: "COMPLETADO", ...(wasComplete ? {} : { completedAt: new Date() }), ...(structuredData ? { structured: structuredData } : {}) },
+      data: { status: "COMPLETADO", completedByEmail: session.user.email ?? null, completedByName: session.user.name ?? null, ...(wasComplete ? {} : { completedAt: new Date() }), ...(structuredData ? { structured: structuredData } : {}) },
     })
 
     // Descontar del inventario los insumos de la receta, solo la primera vez que se completa

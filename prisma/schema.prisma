@@ -214,6 +214,10 @@ model OrderExam {
   // Resultado de bloques con formulario propio (hoy el Coprológico: lib/coprologico.ts), en JSON
   structured      Json?
   completedAt     DateTime?
+  // Quién guardó el resultado por última vez (resultados capturados o PDF subido): define la firma del reporte
+  // (components/PdfReport.tsx: firmantes)
+  completedByEmail String?
+  completedByName  String?
   createdAt       DateTime            @default(now())
 }
 

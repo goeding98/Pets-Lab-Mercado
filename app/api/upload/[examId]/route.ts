@@ -47,6 +47,8 @@ export async function POST(
         uploadedPdfPath: url,
         uploadedPdfName: fileName,
         status: "COMPLETADO",
+        completedByEmail: session.user.email ?? null,
+        completedByName: session.user.name ?? null,
         ...(wasComplete ? {} : { completedAt: new Date() }),
       },
     })

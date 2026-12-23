@@ -35,6 +35,7 @@ Font.registerHyphenationCallback(word => [word])
 const SIGNATURE = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "firma-marcelo-valencia.png")).toString("base64")}`
 const SIGNATURE_ANDERSON = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "firma-anderson-angulo.png")).toString("base64")}`
 const SIGNATURE_STEFFANY = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "firma-steffany-neiva.png")).toString("base64")}`
+const SIGNATURE_NATALIA = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "firma-natalia-sandoval.png")).toString("base64")}`
 
 // Logo de Pets & Lab en verde salvia: va como "aliado" en el encabezado de los reportes con la marca de la clínica
 const LAB_LOGO_SALVIA = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), "public", "logos", "pets-lab-salvia.png")).toString("base64")}`
@@ -132,6 +133,7 @@ const makeStyles = (C: Palette, branded: boolean) => StyleSheet.create({
   signImage: { width: 110, height: 92, objectFit: "contain", marginBottom: -6 },
   signBlock2: { marginTop: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
   signImageWide: { width: 140, height: 44, objectFit: "contain", marginBottom: 2 },
+  signImageNatalia: { width: 110, height: 62, objectFit: "contain", marginBottom: 2 },
   signImageSteffany: { width: 160, height: 30, objectFit: "contain", marginBottom: 3 },
   signLine: { width: 160, borderBottomWidth: 0.5, borderBottomColor: C.ink2 },
   signName: { fontSize: 9, color: C.ink, fontFamily: "Helvetica-Bold", marginTop: 3, marginBottom: 2 },
@@ -181,6 +183,7 @@ export type OrderData = {
     attachedPdf?: boolean // el resultado es un PDF subido (va en las páginas siguientes)
     extraPdf?: boolean // tiene resultados capturados y además un PDF subido (va en las páginas siguientes)
     completedAt?: Date | null // define qué segunda firma lleva el reporte (SEGUNDA_FIRMA)
+    completedByEmail?: string | null // quién guardó el resultado: define si firma Natalia (firmantes)
   }[]
 }
 
@@ -191,6 +194,17 @@ function segundaFirma(order: Pick<OrderData, "createdAt" | "exams">) {
   const done = order.exams.map(e => e.completedAt?.getTime() ?? 0)
   const at = Math.max(order.createdAt.getTime(), ...done)
   return at < CAMBIO_FIRMA.getTime() ? "ANDERSON" : "STEFFANY"
+}
+// Desde el cambio, firma quien guardó los resultados: Natalia Sandoval si los guardó con su usuario; cualquier otro (o
+// sin dato, exámenes de antes de registrar quién completa) = Dra. Steffany. Si en el reporte hay de las dos, van las dos.
+const NATALIA_EMAILS = ["natsan2501@gmail.com"]
+function firmantes(order: Pick<OrderData, "exams">): ("STEFFANY" | "NATALIA")[] {
+  const done = order.exams.filter(e => e.completedAt)
+  const isNat = (e: { completedByEmail?: string | null }) => !!e.completedByEmail && NATALIA_EMAILS.includes(e.completedByEmail.toLowerCase())
+  const out: ("STEFFANY" | "NATALIA")[] = []
+  if (done.length === 0 || done.some(e => !isNat(e))) out.push("STEFFANY")
+  if (done.some(isNat)) out.push("NATALIA")
+  return out
 }
 
 // ── Coprológico (resultado estructurado, ver lib/coprologico.ts) ───────────────────────────────
@@ -780,19 +794,33 @@ export function PdfReport({ order, brand }: { order: OrderData; brand?: PdfBrand
               </View>
             </>
           ) : (
-            <View style={styles.signBlock}>
-              <View style={styles.signText}>
-                <Text style={styles.signName}>Dra. Steffany Neiva Barrera</Text>
-                <Text style={styles.signDetail}>M.V.Z - Médica Veterinaria Zootecnista</Text>
-                <Text style={styles.signDetail}>Especialista en Laboratorio Clínico Veterinario</Text>
-                <Text style={styles.signDetail}>T.P. 51123</Text>
+            firmantes(order).map((who, i) => who === "STEFFANY" ? (
+              <View key={who} style={i === 0 ? styles.signBlock : styles.signBlock2}>
+                <View style={styles.signText}>
+                  <Text style={styles.signName}>Dra. Steffany Neiva Barrera</Text>
+                  <Text style={styles.signDetail}>M.V.Z - Médica Veterinaria Zootecnista</Text>
+                  <Text style={styles.signDetail}>Especialista en Laboratorio Clínico Veterinario</Text>
+                  <Text style={styles.signDetail}>T.P. 51123</Text>
+                </View>
+                <View style={styles.signSignature}>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                  <Image src={SIGNATURE_STEFFANY} style={styles.signImageSteffany} />
+                  <View style={styles.signLine} />
+                </View>
               </View>
-              <View style={styles.signSignature}>
-                {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                <Image src={SIGNATURE_STEFFANY} style={styles.signImageSteffany} />
-                <View style={styles.signLine} />
+            ) : (
+              <View key={who} style={i === 0 ? styles.signBlock : styles.signBlock2}>
+                <View style={styles.signText}>
+                  <Text style={styles.signName}>Natalia Sandoval Sánchez</Text>
+                  <Text style={styles.signDetail}>T.P. 48102</Text>
+                </View>
+                <View style={styles.signSignature}>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                  <Image src={SIGNATURE_NATALIA} style={styles.signImageNatalia} />
+                  <View style={styles.signLine} />
+                </View>
               </View>
-            </View>
+            ))
           )}
           </View>
         </View>
