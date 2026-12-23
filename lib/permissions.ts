@@ -81,7 +81,7 @@ export function canEditPrices(role: string | undefined | null, email: string | u
 
 // Cambiar o quitar un examen de una muestra (el lab terminó haciendo otro), aunque ya tenga resultado, con su precio:
 // solo Michel, Guillermo y la Dra. Steffany, por correo (actions/orderExams.ts). Juan José se agrega cuando tenga usuario.
-export const EXAM_CHANGE_EMAILS = ["michel@petspets.co", "guillermo@petspets.co", "barrera8steffany@gmail.com"]
+export const EXAM_CHANGE_EMAILS = ["michel@petspets.co", "guillermo@petspets.co", "barrera8steffany@gmail.com", "natsan2501@gmail.com"]
 export function canChangeExam(role: string | undefined | null, email: string | undefined | null): boolean {
   return !!role && role !== "CLINIC" && role !== "INACTIVO" && !!email && EXAM_CHANGE_EMAILS.includes(email.trim().toLowerCase())
 }

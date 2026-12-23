@@ -68,7 +68,7 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   muestra) nace `Order.inTransit` (`lib/createLabOrder.ts`); también cuentan los pedidos del Portal Vet ya recogidos que
   siguen SOLICITADA. Hasta que `arrivedAt` se llene sale una alerta roja arriba en el LIMS para el personal del lab
   (`components/TransitAlert.tsx`, consulta `/api/transit` cada minuto; urgente a las 2 h, `URGENTE_MIN`), etiqueta "En
-  camino" en /muestras y aviso en la muestra. Solo el Dr. Marcelo y la Dra. Steffany marcan "Llegó" (`ARRIVAL_EMAILS`,
+  camino" en /muestras y aviso en la muestra. Solo el Dr. Marcelo y la Dra. Steffany marcan "Llegó" (y Natalia Sandoval; `ARRIVAL_EMAILS`,
   `actions/transit.ts: markArrived`; si estaba SOLICITADA queda RECIBIDA); "Marcar muestra recibida" también la quita, y
   si el lab la pone EN_PROCESO deja de estar en camino. La llegada confirma el paquete en el beneficio de mensajeros.
 - Beneficio de los mensajeros (`lib/bonus.ts: monthBonus`, `/beneficio-mensajeros`, `actions/bonus.ts`, modelo `BonusPayment`):
@@ -195,7 +195,7 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   cuándo, por qué, totales y `snapshot` con exámenes y resultados); se ve en `/muestras/eliminadas`. Borra en cascada
   exámenes/resultados/fotos y sus archivos del Blob; el inventario ya consumido no se devuelve.
 - Corregir los exámenes de una muestra (`actions/orderExams.ts`, `muestras/[id]/ExamChanger.tsx`): AGREGAR = permiso
-  `muestras.crear`; CAMBIAR y QUITAR = solo `lib/permissions.ts: EXAM_CHANGE_EMAILS` (Michel, Guillermo, Dra. Steffany; agregar a Juan
+  `muestras.crear`; CAMBIAR y QUITAR = solo `lib/permissions.ts: EXAM_CHANGE_EMAILS` (Michel, Guillermo, Dra. Steffany, Natalia Sandoval; agregar a Juan
   José cuando tenga usuario), `canChangeExam`. Cambiar sirve aunque el examen ya esté completado (el lab terminó haciendo otro):
   mismo `OrderExam` (conserva comentarios, fotos y PDF), precio = el de lista del nuevo con el descuento del cliente; los
   resultados con el mismo `key` pasan al nuevo examen. Completado con resultados capturados → vuelve a PENDIENTE (lo pasado queda

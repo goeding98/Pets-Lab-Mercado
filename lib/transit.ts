@@ -7,7 +7,7 @@ import { can } from "@/lib/permissions"
 // Sale como alerta roja arriba en el LIMS (components/TransitAlert.tsx); a las 2 h pasa a urgente. Solo Marcelo y
 // Steffany marcan "Llegó" (actions/transit.ts); "Marcar muestra recibida" en la muestra también la quita.
 
-export const ARRIVAL_EMAILS = ["marcelovalenciavargas@gmail.com", "barrera8steffany@gmail.com"]
+export const ARRIVAL_EMAILS = ["marcelovalenciavargas@gmail.com", "barrera8steffany@gmail.com", "natsan2501@gmail.com"]
 export const URGENTE_MIN = 120
 // Lo que lleva más de esto sin marcarse no se muestra (datos viejos que nunca se marcaron)
 const VENTANA_DIAS = 3

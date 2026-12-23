@@ -27,7 +27,7 @@ async function requireStaff() {
 
 async function requireExamChanger() {
   const session = await getServerSession(authOptions)
-  if (!session || !canChangeExam(session.user.role, session.user.email)) throw new Error("Solo Michel, Guillermo y la Dra. Steffany pueden cambiar o quitar exámenes.")
+  if (!session || !canChangeExam(session.user.role, session.user.email)) throw new Error("Solo Michel, Guillermo, la Dra. Steffany y Natalia pueden cambiar o quitar exámenes.")
   return session
 }
 

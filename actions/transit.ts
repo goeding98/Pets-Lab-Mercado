@@ -10,7 +10,7 @@ import { canMarkArrival } from "@/lib/transit"
 // Si es un pedido del Portal Vet que seguía SOLICITADA, queda RECIBIDA (igual que "Marcar muestra recibida").
 export async function markArrived(orderId: string): Promise<{ error?: string }> {
   const session = await getServerSession(authOptions)
-  if (!session || !canMarkArrival(session.user.email)) return { error: "Solo el Dr. Marcelo o la Dra. Steffany marcan la llegada." }
+  if (!session || !canMarkArrival(session.user.email)) return { error: "Solo el Dr. Marcelo, la Dra. Steffany o Natalia marcan la llegada." }
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     select: { status: true, arrivedAt: true, pickup: { select: { id: true, status: true } } },
