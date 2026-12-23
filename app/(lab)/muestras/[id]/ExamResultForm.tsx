@@ -328,7 +328,8 @@ export default function ExamResultForm({
     }
     startTransition(async () => {
       try {
-        await saveExamResults(exam.id, results, Object.keys(structured).length ? structured : undefined)
+        const res = await saveExamResults(exam.id, results, Object.keys(structured).length ? structured : undefined)
+        if (res?.error) return setSaveError(res.error)
         setSavedSnapshot(snapshot)
         setSaved(true)
         setEditing(false)

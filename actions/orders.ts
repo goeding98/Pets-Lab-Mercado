@@ -11,12 +11,16 @@ import { orinaErrors, readOrina } from "@/lib/orina"
 
 // Parcial de Orina: el reactivo se toma del inventario (lote y vencimiento actuales, no los del
 // navegador) y no se puede validar con un lote vencido ni con datos fuera de rango.
-async function validatedOrina(structured: unknown) {
+// prev = lo estructurado ya guardado en el examen: si la tirilla con la que se validó ya no está en Inventario (ej. se
+// recargó el inventario), al editar se conserva la que quedó registrada en el resultado.
+async function validatedOrina(structured: unknown, prev?: unknown) {
   const orina = readOrina(structured)
   if (orina.reactivo) {
     const item = await prisma.inventoryItem.findUnique({ where: { id: orina.reactivo.id } })
+    const saved = prev ? readOrina(prev).reactivo : null
     orina.reactivo = item?.lot && item.expiresAt
       ? { id: item.id, nombre: item.name, marca: item.brand ?? "", lote: item.lot, vence: item.expiresAt.toISOString().slice(0, 10) }
+      : !item && saved?.id === orina.reactivo.id ? saved
       : null
   }
   const errors = orinaErrors(orina)
@@ -71,9 +75,25 @@ export async function saveExamResults(
   orderExamId: string,
   results: { fieldId: string; value: string; flagged: boolean }[],
   structured?: { copro?: unknown; coproSerie?: unknown; coproscopico?: unknown; orina?: unknown },
-) {
+): Promise<{ error?: string } | void> {
   const session = await getServerSession(authOptions)
-  if (!session || !can(session.user.role, "resultados.editar")) throw new Error("No autorizado")
+  if (!session || !can(session.user.role, "resultados.editar")) return { error: "No autorizado: tu usuario no puede guardar resultados." }
+  // Errores de validación se devuelven (Next oculta el texto de los errores lanzados en producción)
+  try {
+    return await saveExamResultsCore(session, orderExamId, results, structured)
+  } catch (e) {
+    console.error(e)
+    return { error: e instanceof Error && e.message ? e.message : "No se pudieron guardar los resultados." }
+  }
+}
+
+async function saveExamResultsCore(
+  session: NonNullable<Awaited<ReturnType<typeof getServerSession<typeof authOptions>>>>,
+  orderExamId: string,
+  results: { fieldId: string; value: string; flagged: boolean }[],
+  structured?: { copro?: unknown; coproSerie?: unknown; coproscopico?: unknown; orina?: unknown },
+) {
+  const prevExam = structured?.orina !== undefined ? await prisma.orderExam.findUnique({ where: { id: orderExamId }, select: { structured: true } }) : null
 
   // Bloques con formulario propio: se normalizan (y se acotan) antes de guardar
   const structuredData = structured && Object.keys(structured).length
@@ -81,7 +101,7 @@ export async function saveExamResults(
         ...(structured.copro !== undefined ? { copro: readCopro(structured) } : {}),
         ...(Array.isArray(structured.coproSerie) ? { coproSerie: structured.coproSerie.slice(0, 10).map(normalizeCopro) } : {}),
         ...(structured.coproscopico !== undefined ? { coproscopico: readCoproscopico(structured) } : {}),
-        ...(structured.orina !== undefined ? { orina: await validatedOrina(structured) } : {}),
+        ...(structured.orina !== undefined ? { orina: await validatedOrina(structured, prevExam?.structured) } : {}),
       }
     : undefined
   if (structuredData?.coproscopico) {
