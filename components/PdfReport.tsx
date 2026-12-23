@@ -811,7 +811,9 @@ export function PdfReport({ order, brand }: { order: OrderData; brand?: PdfBrand
             ) : (
               <View key={who} style={i === 0 ? styles.signBlock : styles.signBlock2}>
                 <View style={styles.signText}>
-                  <Text style={styles.signName}>Natalia Sandoval Sánchez</Text>
+                  <Text style={styles.signName}>Dra. Natalia Sandoval Sánchez</Text>
+                  <Text style={styles.signDetail}>M.V.Z - Médica Veterinaria Zootecnista</Text>
+                  <Text style={styles.signDetail}>Especialista en Laboratorio Clínico Veterinario</Text>
                   <Text style={styles.signDetail}>T.P. 48102</Text>
                 </View>
                 <View style={styles.signSignature}>

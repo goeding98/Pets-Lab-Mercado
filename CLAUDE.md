@@ -324,7 +324,7 @@ Tailwind. Desplegado en Vercel, dominio `petslab.com.co`.
   Neiva Barrera (M.V.Z, Especialista en Laboratorio Clínico Veterinario, T.P. 51123, `public/firma-steffany-neiva.png`;
   pedido de Michel 18/12/2026: se quitó la de Marcelo). Así los reportes de antes del cambio no cambian de firma.
   Desde el 23/12/2026 se guarda quién guardó cada resultado (`OrderExam.completedByEmail/completedByName`, en
-  `saveExamResults` y al subir PDF): si fue Natalia Sandoval Sánchez (`NATALIA_EMAILS`, T.P. 48102,
+  `saveExamResults` y al subir PDF): si fue la Dra. Natalia Sandoval Sánchez (`NATALIA_EMAILS`, M.V.Z, Especialista en Laboratorio Clínico Veterinario, T.P. 48102,
   `public/firma-natalia-sandoval.png`) firma ella; si fue otro o no hay dato, Steffany; si hay de las dos, van las dos (`firmantes`).
   El PDF usa Helvetica: no admite caracteres como "▲", "⁶", "₂", "≥" — usar ASCII/Latin-1 en
   nombres, unidades y rangos.
