@@ -195,12 +195,16 @@ function segundaFirma(order: Pick<OrderData, "createdAt" | "exams">) {
   const at = Math.max(order.createdAt.getTime(), ...done)
   return at < CAMBIO_FIRMA.getTime() ? "ANDERSON" : "STEFFANY"
 }
-// Desde el cambio, firma quien guardó los resultados: Natalia Sandoval si los guardó con su usuario; cualquier otro (o
-// sin dato, exámenes de antes de registrar quién completa) = Dra. Steffany. Si en el reporte hay de las dos, van las dos.
+// Desde el cambio firma la Dra. Steffany. Desde que entra Natalia Sandoval (FIRMA_DOBLE = 23/12/2026, misma fecha de
+// referencia que segundaFirma) van SIEMPRE las dos firmas; primero la de quien guardó los resultados (Natalia si alguno
+// lo guardó con su usuario). Antes de esa fecha: Steffany, y Natalia solo si guardó alguno.
 const NATALIA_EMAILS = ["natsan2501@gmail.com"]
-function firmantes(order: Pick<OrderData, "exams">): ("STEFFANY" | "NATALIA")[] {
+const FIRMA_DOBLE = new Date("2026-12-23T00:00:00-05:00")
+function firmantes(order: Pick<OrderData, "createdAt" | "exams">): ("STEFFANY" | "NATALIA")[] {
   const done = order.exams.filter(e => e.completedAt)
   const isNat = (e: { completedByEmail?: string | null }) => !!e.completedByEmail && NATALIA_EMAILS.includes(e.completedByEmail.toLowerCase())
+  const at = Math.max(order.createdAt.getTime(), ...done.map(e => e.completedAt!.getTime()))
+  if (at >= FIRMA_DOBLE.getTime()) return done.some(isNat) ? ["NATALIA", "STEFFANY"] : ["STEFFANY", "NATALIA"]
   const out: ("STEFFANY" | "NATALIA")[] = []
   if (done.length === 0 || done.some(e => !isNat(e))) out.push("STEFFANY")
   if (done.some(isNat)) out.push("NATALIA")
